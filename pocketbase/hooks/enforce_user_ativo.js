@@ -319,9 +319,11 @@ routerAdd('POST', '/backend/v1/access/integrations/iris/rh-reporting/snapshot', 
       : reportingBody.candidate_field_set
   var validCandidateFieldSet =
     candidateFieldSet === 'professional' || candidateFieldSet === 'contact'
+  var reportingRequestVersion = reportingBody.request_version
+  var validRequestVersion = reportingRequestVersion === 1 || reportingRequestVersion === 2
   if (
     !allowedBodyShape ||
-    reportingBody.request_version !== 1 ||
+    !validRequestVersion ||
     !validResources ||
     !validCandidateFieldSet ||
     (reportingBody.candidate_field_set !== undefined && !selectedResources.candidates)
@@ -362,6 +364,19 @@ routerAdd('POST', '/backend/v1/access/integrations/iris/rh-reporting/snapshot', 
         if (!id) return ''
         return reportApp.findRecordById(collectionName, id).getString('nome')
       }
+      var userNameForReporting = function (id) {
+        if (!id) return ''
+        return reportApp.findRecordById('users', id).getString('name')
+      }
+      var optionalReportingNumber = function (record, fieldName) {
+        var rawValue = record.get(fieldName)
+        if (rawValue === null || rawValue === undefined || rawValue === '') return null
+        var numericValue = Number(rawValue)
+        if (!Number.isFinite(numericValue) || numericValue < 0) {
+          throw new Error('Invalid reporting number')
+        }
+        return numericValue
+      }
       var reportingResources = {}
 
       if (selectedResources.vacancies) {
@@ -374,7 +389,8 @@ routerAdd('POST', '/backend/v1/access/integrations/iris/rh-reporting/snapshot', 
           var cidadeId = relationId(reportingVacancy, 'cidade')
           var tipoVagaId = relationId(reportingVacancy, 'tipo_vaga')
           var tipoContratoId = relationId(reportingVacancy, 'tipo_contrato')
-          vacancyItems.push({
+          var responsavelRhId = relationId(reportingVacancy, 'responsavel_rh')
+          var vacancyItem = {
             id: reportingVacancy.id,
             wordpress_job_id: reportingVacancy.getString('wordpress_job_id'),
             ordem_execucao: reportingVacancy.getString('ordem_execucao'),
@@ -402,11 +418,16 @@ routerAdd('POST', '/backend/v1/access/integrations/iris/rh-reporting/snapshot', 
             tipo_vaga_name: relationNameForReporting('tipos_vaga', tipoVagaId),
             tipo_contrato_id: tipoContratoId,
             tipo_contrato_name: relationNameForReporting('tipos_contrato', tipoContratoId),
-            responsavel_rh_id: relationId(reportingVacancy, 'responsavel_rh'),
+            responsavel_rh_id: responsavelRhId,
             responsavel_operacional: reportingVacancy.getString('responsavel_operacional'),
             created_at: reportingVacancy.getString('created'),
             updated_at: reportingVacancy.getString('updated'),
-          })
+          }
+          if (reportingRequestVersion === 2) {
+            vacancyItem.responsavel_rh_name = userNameForReporting(responsavelRhId)
+            vacancyItem.despesas_vaga = optionalReportingNumber(reportingVacancy, 'despesas_vaga')
+          }
+          vacancyItems.push(vacancyItem)
         }
         reportingResources.vacancies = vacancyItems
       }
@@ -437,6 +458,12 @@ routerAdd('POST', '/backend/v1/access/integrations/iris/rh-reporting/snapshot', 
             candidateItem.phone = candidate.getString('telefone')
             candidateItem.city = candidate.getString('cidade')
             candidateItem.bairro = candidate.getString('bairro')
+          }
+          if (reportingRequestVersion === 2) {
+            candidateItem.custo_consultas = optionalReportingNumber(candidate, 'custo_consultas')
+            candidateItem.custo_exames = optionalReportingNumber(candidate, 'custo_exames')
+            candidateItem.custo_testes = optionalReportingNumber(candidate, 'custo_testes')
+            candidateItem.custo_extras = optionalReportingNumber(candidate, 'custo_extras')
           }
           candidateItems.push(candidateItem)
         }
@@ -487,7 +514,7 @@ routerAdd('POST', '/backend/v1/access/integrations/iris/rh-reporting/snapshot', 
       }
 
       reportingSnapshot = {
-        schema_version: 1,
+        schema_version: reportingRequestVersion,
         generated_at: new Date().toISOString(),
         resources: reportingResources,
       }

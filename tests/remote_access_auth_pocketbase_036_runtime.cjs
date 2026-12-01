@@ -50,6 +50,7 @@ const setupMigration = `migrate(
       maxSelect: 1,
     }))
     users.fields.add(new BoolField({ name: 'ativo', required: false }))
+    users.fields.add(new TextField({ name: 'name', required: false }))
     app.save(users)
 
     var user = new Record(users)
@@ -59,6 +60,7 @@ const setupMigration = `migrate(
     user.set('verified', true)
     user.set('profile', 'superadmin')
     user.set('ativo', true)
+    user.set('name', 'Responsável RH Preview')
     app.save(user)
 
     var deniedUser = new Record(users)
@@ -122,6 +124,7 @@ const setupMigration = `migrate(
       new RelationField({ name: 'responsavel_rh', collectionId: users.id, maxSelect: 1 }),
     )
     vacancies.fields.add(new NumberField({ name: 'quantidade_vagas' }))
+    vacancies.fields.add(new NumberField({ name: 'despesas_vaga', min: 0 }))
     app.save(vacancies)
     var vacancy = new Record(vacancies)
     vacancy.set('wordpress_job_id', 'wp-runtime-1')
@@ -129,6 +132,7 @@ const setupMigration = `migrate(
     vacancy.set('data_abertura', '2026-09-01')
     vacancy.set('prazo_desejado', '2026-10-01')
     vacancy.set('quantidade_vagas', 3)
+    vacancy.set('despesas_vaga', 125.5)
     vacancy.set('cargo', cargo.id)
     vacancy.set('cliente', cliente.id)
     vacancy.set('responsavel_rh', user.id)
@@ -141,6 +145,7 @@ const setupMigration = `migrate(
       paginatedVacancy.set('data_abertura', '2026-09-01')
       paginatedVacancy.set('prazo_desejado', '2026-10-01')
       paginatedVacancy.set('quantidade_vagas', 1)
+      paginatedVacancy.set('despesas_vaga', vacancyIndex === 500 ? 17.25 : 0)
       paginatedVacancy.set('cargo', cargo.id)
       paginatedVacancy.set('cliente', cliente.id)
       paginatedVacancy.set('responsavel_rh', user.id)
@@ -169,6 +174,10 @@ const setupMigration = `migrate(
       }),
     )
     candidates.fields.add(new NumberField({ name: 'rank' }))
+    candidates.fields.add(new NumberField({ name: 'custo_consultas', min: 0 }))
+    candidates.fields.add(new NumberField({ name: 'custo_exames', min: 0 }))
+    candidates.fields.add(new NumberField({ name: 'custo_testes', min: 0 }))
+    candidates.fields.add(new NumberField({ name: 'custo_extras', min: 0 }))
     candidates.fields.add(new TextField({ name: 'nome' }))
     candidates.fields.add(new EmailField({ name: 'email' }))
     candidates.fields.add(new TextField({ name: 'telefone' }))
@@ -191,6 +200,10 @@ const setupMigration = `migrate(
             : 'Desclassificado',
       )
       candidate.set('rank', candidateIndex % 2 === 0 ? 5 : 3)
+      candidate.set('custo_consultas', candidateIndex === 0 ? 11.25 : 0)
+      candidate.set('custo_exames', candidateIndex === 0 ? 22.5 : 0)
+      candidate.set('custo_testes', candidateIndex === 500 ? 33.75 : 0)
+      candidate.set('custo_extras', candidateIndex === 500 ? 44.5 : 0)
       candidate.set('nome', 'Dado pessoal permitido somente no conjunto profissional ' + candidateIndex)
       candidate.set('email', 'candidate-' + candidateIndex + '@example.test')
       candidate.set('telefone', '+55 81 90000-' + candidateIndex)
@@ -619,6 +632,17 @@ routerAdd('GET', '/test/audit', (e) => {
         `${JSON.stringify(invalidFieldSet)}: ${invalidFieldSetReporting.raw}`,
       )
     }
+    for (const invalidVersion of [0, 3, '2', null, false]) {
+      const invalidVersionReporting = await signedReportingCall({
+        request_version: invalidVersion,
+        resources: ['vacancies'],
+      })
+      assert.equal(
+        invalidVersionReporting.status,
+        403,
+        `${JSON.stringify(invalidVersion)}: ${invalidVersionReporting.raw}`,
+      )
+    }
 
     const professionalReporting = await signedReportingCall(reportingBody)
     assert.equal(professionalReporting.status, 200, `${professionalReporting.raw}\n${output()}`)
@@ -711,6 +735,61 @@ routerAdd('GET', '/test/audit', (e) => {
     assertNoForbiddenKeys(contactReporting.body)
     assert.equal(JSON.stringify(contactReporting.body).includes('00000000000'), false)
     assert.equal(JSON.stringify(contactReporting.body).includes('Observação irrestrita proibida'), false)
+
+    const versionTwoReporting = await signedReportingCall({
+      request_version: 2,
+      resources: ['vacancies', 'candidates', 'pipeline_history', 'candidate_history'],
+    })
+    assert.equal(versionTwoReporting.status, 200, `${versionTwoReporting.raw}\n${output()}`)
+    assert.equal(versionTwoReporting.body.schema_version, 2)
+    assert.equal(versionTwoReporting.headers['cache-control'], 'no-store')
+    assert.equal(versionTwoReporting.body.resources.vacancies.length, 501)
+    assert.equal(versionTwoReporting.body.resources.candidates.length, 501)
+    const versionTwoVacancy = versionTwoReporting.body.resources.vacancies.find(
+      (item) => item.wordpress_job_id === 'wp-runtime-1',
+    )
+    assert.equal(versionTwoVacancy.responsavel_rh_name, 'Responsável RH Preview')
+    assert.equal(versionTwoVacancy.despesas_vaga, 125.5)
+    assert.ok(
+      versionTwoReporting.body.resources.vacancies.some((item) => item.despesas_vaga === 17.25),
+      'v2 vacancy fields must survive complete pagination',
+    )
+    const versionTwoCandidate = versionTwoReporting.body.resources.candidates.find(
+      (item) => item.wordpress_application_id === 'wp-application-0',
+    )
+    assert.equal(versionTwoCandidate.custo_consultas, 11.25)
+    assert.equal(versionTwoCandidate.custo_exames, 22.5)
+    assert.equal(versionTwoCandidate.custo_testes, 0)
+    assert.equal(versionTwoCandidate.custo_extras, 0)
+    const paginatedVersionTwoCandidate = versionTwoReporting.body.resources.candidates.find(
+      (item) => item.wordpress_application_id === 'wp-application-500',
+    )
+    assert.equal(paginatedVersionTwoCandidate.custo_testes, 33.75)
+    assert.equal(paginatedVersionTwoCandidate.custo_extras, 44.5)
+    assertNoForbiddenKeys(versionTwoReporting.body)
+    for (const forbiddenValue of [
+      '@example.test',
+      '+55 81',
+      '00000000000',
+      'Observação irrestrita proibida',
+    ]) {
+      assert.equal(JSON.stringify(versionTwoReporting.body).includes(forbiddenValue), false, forbiddenValue)
+    }
+    for (const versionTwoField of [
+      'responsavel_rh_name',
+      'despesas_vaga',
+      'custo_consultas',
+      'custo_exames',
+      'custo_testes',
+      'custo_extras',
+    ]) {
+      assert.equal(
+        Object.hasOwn(professionalReporting.body.resources.vacancies[0], versionTwoField) ||
+          Object.hasOwn(professionalReporting.body.resources.candidates[0], versionTwoField),
+        false,
+        `v1 must not expose ${versionTwoField}`,
+      )
+    }
 
     const afterReporting = await signedReportingCall(reportingBody)
     assert.equal(afterReporting.status, 200, afterReporting.raw)
