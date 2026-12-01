@@ -41,6 +41,12 @@ for (const required of [
   "'contact'",
   'wordpress_application_id',
   'candidate_field_set',
+  'responsavel_rh_name',
+  'despesas_vaga',
+  'custo_consultas',
+  'custo_exames',
+  'custo_testes',
+  'custo_extras',
   'Cache-Control',
   'no-store',
 ]) {
@@ -54,7 +60,11 @@ assert.match(route, /Math\.abs\([\s\S]*?>\s*60/)
 assert.match(route, /while\s*\(true\)/)
 assert.match(route, /findRecordsByFilter\([\s\S]*?500,[\s\S]*?offset/)
 assert.equal(/offset\s*>/.test(route), false, 'complete pagination must not have a silent cap')
-assert.match(route, /schema_version:\s*1/)
+assert.match(route, /reportingRequestVersion\s*===\s*1/)
+assert.match(route, /reportingRequestVersion\s*===\s*2/)
+assert.match(route, /schema_version:\s*reportingRequestVersion/)
+assert.match(route, /if\s*\(reportingRequestVersion\s*===\s*2\)[\s\S]*?responsavel_rh_name/)
+assert.match(route, /if\s*\(reportingRequestVersion\s*===\s*2\)[\s\S]*?custo_consultas/)
 assert.match(route, /generated_at:/)
 assert.match(route, /resources:/)
 
