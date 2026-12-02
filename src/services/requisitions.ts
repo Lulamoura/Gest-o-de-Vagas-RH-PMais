@@ -5,7 +5,7 @@ import { RequisitionRecord } from '@/types'
 const EXPAND = 'solicitante,cliente,cargo,cidade,tipo_vaga,tipo_contrato,departamento'
 
 interface BrowserAdapterErrorBody {
-  detail?: { code?: string; message?: string } | string
+  detail?: { code?: string; message?: string; wordpress_job_id?: unknown } | string
   message?: string
 }
 
@@ -14,6 +14,7 @@ export class IrisBrowserAdapterError extends Error {
     message: string,
     public readonly code: string | null,
     public readonly status: number,
+    public readonly wordpressJobId: string | null = null,
   ) {
     super(message)
     this.name = 'IrisBrowserAdapterError'
@@ -64,12 +65,26 @@ export const irisBrowserAdapterRequest = async <T>(
   if (!response.ok) {
     const detail = (responseBody as BrowserAdapterErrorBody | null)?.detail
     const code = typeof detail === 'object' && typeof detail?.code === 'string' ? detail.code : null
+    const rawWordpressJobId = typeof detail === 'object' ? detail?.wordpress_job_id : null
+    const normalizedWordpressJobId =
+      typeof rawWordpressJobId === 'string'
+        ? rawWordpressJobId
+        : typeof rawWordpressJobId === 'number' && Number.isSafeInteger(rawWordpressJobId)
+          ? String(rawWordpressJobId)
+          : null
+    const wordpressJobId =
+      code === 'WORDPRESS_REQUISITION_CONFLICT' &&
+      normalizedWordpressJobId !== null &&
+      /^[1-9]\d*$/.test(normalizedWordpressJobId) &&
+      Number.isSafeInteger(Number(normalizedWordpressJobId))
+        ? normalizedWordpressJobId
+        : null
     const message =
       (typeof detail === 'object' && detail?.message) ||
       (typeof detail === 'string' && detail) ||
       (responseBody as BrowserAdapterErrorBody | null)?.message ||
       'Não foi possível concluir a ação da Íris.'
-    throw new IrisBrowserAdapterError(message, code, response.status)
+    throw new IrisBrowserAdapterError(message, code, response.status, wordpressJobId)
   }
   return responseBody as T
 }
