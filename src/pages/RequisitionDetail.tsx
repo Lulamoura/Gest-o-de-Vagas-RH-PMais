@@ -641,25 +641,9 @@ export default function RequisitionDetail() {
             {wpError instanceof IrisBrowserAdapterError &&
               wpError.code === 'WORDPRESS_REQUISITION_CONFLICT' &&
               wpError.wordpressJobId && (
-                <>
-                  <p>
-                    Vaga WordPress nº <strong>{wpError.wordpressJobId}</strong>
-                  </p>
-                  <Button asChild type="button" variant="outline" size="sm">
-                    <a
-                      href={`https://pmaisservicos.com.br/wp-admin/post.php?post=${wpError.wordpressJobId}&action=edit`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Abrir vaga existente
-                      <ExternalLink className="ml-2 h-4 w-4" />
-                    </a>
-                  </Button>
-                  <p>
-                    Não tente criar outro rascunho. Confira a vaga existente e solicite a
-                    reconciliação ao administrador se o GV ainda não refletir o status correto.
-                  </p>
-                </>
+                <p>
+                  Vaga WordPress nº <strong>{wpError.wordpressJobId}</strong>
+                </p>
               )}
           </AlertDescription>
         </Alert>
