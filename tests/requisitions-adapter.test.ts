@@ -9,6 +9,7 @@ vi.mock('@/lib/pocketbase/client', () => ({
 import {
   createManualContingencyWordpressDraft,
   getIrisOperationalStatus,
+  IrisBrowserAdapterError,
   irisBrowserAdapterRequest,
 } from '@/services/requisitions'
 
@@ -45,6 +46,106 @@ describe('irisBrowserAdapterRequest environment boundary', () => {
       ),
     ).rejects.toThrow('IRIS_GV_BROWSER_ORIGIN_NOT_ALLOWED')
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('preserves a numeric WordPress job id only for a known requisition conflict', async () => {
+    vi.stubGlobal('window', { location: { origin: productionOrigin } })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          detail: {
+            code: 'WORDPRESS_REQUISITION_CONFLICT',
+            message: 'Já existe uma vaga para esta requisição.',
+            wordpress_job_id: '78340',
+          },
+        }),
+      }),
+    )
+
+    const error = await irisBrowserAdapterRequest('/v1/example', {}).catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(IrisBrowserAdapterError)
+    expect(error).toMatchObject({
+      code: 'WORDPRESS_REQUISITION_CONFLICT',
+      status: 409,
+      wordpressJobId: '78340',
+    })
+  })
+
+  it('discards malformed or unrelated WordPress job ids from adapter errors', async () => {
+    vi.stubGlobal('window', { location: { origin: productionOrigin } })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 500,
+        json: async () => ({
+          detail: {
+            code: 'WORDPRESS_REQUEST_FAILED',
+            message: 'Falha no WordPress.',
+            wordpress_job_id: '78340&action=delete',
+          },
+        }),
+      }),
+    )
+
+    const error = await irisBrowserAdapterRequest('/v1/example', {}).catch((caught: unknown) => caught)
+
+    expect(error).toBeInstanceOf(IrisBrowserAdapterError)
+    expect(error).toMatchObject({ wordpressJobId: null })
+  })
+
+  it('discards numeric WordPress job ids outside the JavaScript safe integer range', async () => {
+    vi.stubGlobal('window', { location: { origin: productionOrigin } })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          detail: {
+            code: 'WORDPRESS_REQUISITION_CONFLICT',
+            message: 'Já existe uma vaga para esta requisição.',
+            wordpress_job_id: '9007199254740992',
+          },
+        }),
+      }),
+    )
+
+    const error = await irisBrowserAdapterRequest('/v1/example', {}).catch(
+      (caught: unknown) => caught,
+    )
+
+    expect(error).toBeInstanceOf(IrisBrowserAdapterError)
+    expect(error).toMatchObject({ wordpressJobId: null })
+  })
+
+  it('discards a malformed WordPress job id from a known requisition conflict', async () => {
+    vi.stubGlobal('window', { location: { origin: productionOrigin } })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 409,
+        json: async () => ({
+          detail: {
+            code: 'WORDPRESS_REQUISITION_CONFLICT',
+            message: 'Já existe uma vaga para esta requisição.',
+            wordpress_job_id: '78340&action=delete',
+          },
+        }),
+      }),
+    )
+
+    const error = await irisBrowserAdapterRequest('/v1/example', {}).catch(
+      (caught: unknown) => caught,
+    )
+
+    expect(error).toBeInstanceOf(IrisBrowserAdapterError)
+    expect(error).toMatchObject({ wordpressJobId: null })
   })
 })
 

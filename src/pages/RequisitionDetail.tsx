@@ -48,6 +48,7 @@ import {
   createWordpressDraft,
   createManualContingencyWordpressDraft,
   getIrisOperationalStatus,
+  IrisBrowserAdapterError,
   updateRequisition,
   suggestRequisitionJobDescription,
   type IrisJobDescriptionSuggestion,
@@ -97,7 +98,7 @@ export default function RequisitionDetail() {
   const [showDelete, setShowDelete] = useState(false)
   const [deleteLoading, setDeleteLoading] = useState(false)
   const [wpLoading, setWpLoading] = useState(false)
-  const [wpError, setWpError] = useState<string | null>(null)
+  const [wpError, setWpError] = useState<string | IrisBrowserAdapterError | null>(null)
   const [irisLoading, setIrisLoading] = useState(false)
   const [irisSuggestion, setIrisSuggestion] = useState<IrisJobDescriptionSuggestion | null>(null)
   const [irisTitle, setIrisTitle] = useState('')
@@ -281,8 +282,14 @@ export default function RequisitionDetail() {
       toast.success('Rascunho criado no WordPress!')
       setShowIrisSuggestion(false)
       loadReq()
-    } catch (err: any) {
-      setWpError(err?.message || 'Erro ao criar rascunho no WordPress')
+    } catch (err: unknown) {
+      setWpError(
+        err instanceof IrisBrowserAdapterError
+          ? err
+          : err instanceof Error
+            ? err.message
+            : 'Erro ao criar rascunho no WordPress',
+      )
     } finally {
       setWpLoading(false)
     }
@@ -616,8 +623,45 @@ export default function RequisitionDetail() {
       {wpError && req.status === 'Aprovada' && (
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Erro ao criar rascunho no WordPress</AlertTitle>
-          <AlertDescription>{wpError}</AlertDescription>
+          <AlertTitle>
+            {wpError instanceof IrisBrowserAdapterError &&
+            wpError.code === 'WORDPRESS_REQUISITION_CONFLICT'
+              ? 'Vaga já existente no WordPress'
+              : 'Erro ao criar rascunho no WordPress'}
+          </AlertTitle>
+          <AlertDescription className="space-y-2">
+            <p>
+              {wpError instanceof IrisBrowserAdapterError &&
+              wpError.code === 'WORDPRESS_REQUISITION_CONFLICT'
+                ? 'Já existe uma vaga vinculada a esta requisição no WordPress.'
+                : wpError instanceof Error
+                  ? wpError.message
+                  : wpError}
+            </p>
+            {wpError instanceof IrisBrowserAdapterError &&
+              wpError.code === 'WORDPRESS_REQUISITION_CONFLICT' &&
+              wpError.wordpressJobId && (
+                <>
+                  <p>
+                    Vaga WordPress nº <strong>{wpError.wordpressJobId}</strong>
+                  </p>
+                  <Button asChild type="button" variant="outline" size="sm">
+                    <a
+                      href={`https://pmaisservicos.com.br/wp-admin/post.php?post=${wpError.wordpressJobId}&action=edit`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Abrir vaga existente
+                      <ExternalLink className="ml-2 h-4 w-4" />
+                    </a>
+                  </Button>
+                  <p>
+                    Não tente criar outro rascunho. Confira a vaga existente e solicite a
+                    reconciliação ao administrador se o GV ainda não refletir o status correto.
+                  </p>
+                </>
+              )}
+          </AlertDescription>
         </Alert>
       )}
       {req.status === 'Rascunho criado no WordPress' && req.wordpress_job_id && (
