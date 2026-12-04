@@ -253,10 +253,8 @@ export interface TesteValoresRespostaRecord extends RecordModel {
       posicao: number
       prioridade: string
       saldo: number
-      classe: string
-      pergunta_tensao?: string
     }[]
-    top5: { posicao: number; prioridade: string; saldo: number; classe: string }[]
+    top5: { posicao: number; prioridade: string; saldo: number }[]
     tensoes: { prioridade: string; pergunta: string }[]
   }
 }

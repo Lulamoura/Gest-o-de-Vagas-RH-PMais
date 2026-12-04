@@ -81,8 +81,6 @@ export interface TesteValoresResultadoRankingItem {
   posicao: number
   prioridade: string
   saldo: number
-  classe: string
-  pergunta_tensao?: string
 }
 
 export interface TesteValoresResultado {

@@ -136,10 +136,11 @@ export function CandidateTesteValoresSection({ candidate, canEdit }: Props) {
             <div>
               <h4 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                 <Trophy className="h-4 w-4 text-amber-500" />
-                Top 5 prioridades
+                Top 5 valores
               </h4>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                Leitura consultiva — o teste não é eliminatório (guia do RH, piloto v0.2).
+                Ranking pelo saldo (MAIS − MENOS), do maior para o menor; empates dividem a mesma
+                posição — o teste não é eliminatório (guia do RH, piloto v0.2).
               </p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
@@ -149,56 +150,55 @@ export function CandidateTesteValoresSection({ candidate, canEdit }: Props) {
                   className="rounded-lg border border-indigo-100 bg-indigo-50/60 p-3 text-center"
                 >
                   <div className="text-[11px] text-slate-500">{r.posicao}º lugar</div>
-                  <div className="font-bold text-slate-900 text-sm truncate" title={r.prioridade}>
+                  <div
+                    className="font-bold text-slate-900 text-sm break-words"
+                    title={r.prioridade}
+                  >
                     {r.prioridade}
                   </div>
                   <div className="text-xs text-slate-600">
                     Saldo {r.saldo >= 0 ? `+${r.saldo}` : r.saldo}
                   </div>
-                  <Badge className="mt-1 bg-indigo-600 text-white text-[10px]">
-                    {r.classe || '—'}
-                  </Badge>
                 </div>
               ))}
             </div>
 
             <div>
               <h4 className="text-sm font-bold text-slate-900 mb-1">
-                Ranking completo (saldo por prioridade)
+                Ranking completo (saldo por valor)
               </h4>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs border-collapse">
                   <thead>
                     <tr className="text-left text-slate-500 border-b border-slate-200">
-                      <th className="py-1.5 pr-3 font-semibold">#</th>
-                      <th className="py-1.5 pr-3 font-semibold">Prioridade</th>
-                      <th className="py-1.5 pr-3 font-semibold">Saldo</th>
-                      <th className="py-1.5 font-semibold">Classe</th>
+                      <th className="py-1.5 pr-3 font-semibold">Posição</th>
+                      <th className="py-1.5 pr-3 font-semibold">Valor</th>
+                      <th className="py-1.5 font-semibold">Saldo</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {resultado.ranking.map((r) => (
-                      <tr key={r.prioridade} className="border-b border-slate-100 last:border-0">
-                        <td className="py-1.5 pr-3 text-slate-500">{r.posicao}</td>
+                    {resultado.ranking.map((r, idx) => (
+                      <tr
+                        key={r.prioridade}
+                        className="border-b border-slate-100 last:border-0"
+                        aria-hidden={false}
+                      >
+                        <td className="py-1.5 pr-3 text-slate-500">
+                          {r.posicao}
+                          {r.posicao <= 5 && (
+                            <span className="ml-1 text-amber-600" title="Top 5">
+                              ★
+                            </span>
+                          )}
+                          <span className="sr-only">
+                            {resultado.ranking[idx - 1]?.saldo === r.saldo
+                              ? '(empate com a posição anterior)'
+                              : ''}
+                          </span>
+                        </td>
                         <td className="py-1.5 pr-3 font-medium text-slate-800">{r.prioridade}</td>
                         <td className="py-1.5 pr-3 text-slate-700">
                           {r.saldo >= 0 ? `+${r.saldo}` : r.saldo}
-                        </td>
-                        <td className="py-1.5">
-                          <Badge
-                            variant="outline"
-                            className={
-                              r.classe === 'D'
-                                ? 'bg-rose-50 text-rose-700 border-rose-300'
-                                : r.classe === 'A'
-                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
-                                  : r.classe === 'B'
-                                    ? 'bg-amber-50 text-amber-700 border-amber-300'
-                                    : 'bg-slate-50 text-slate-600 border-slate-300'
-                            }
-                          >
-                            {r.classe || '—'}
-                          </Badge>
                         </td>
                       </tr>
                     ))}
@@ -211,7 +211,7 @@ export function CandidateTesteValoresSection({ candidate, canEdit }: Props) {
               <div className="rounded-lg border border-rose-200 bg-rose-50/60 p-3 space-y-2">
                 <h4 className="text-sm font-bold text-rose-800 flex items-center gap-1.5">
                   <AlertTriangle className="h-4 w-4" />
-                  Tensões a investigar (classe D no Top 5)
+                  Tensões a investigar
                 </h4>
                 {resultado.tensoes.map((t) => (
                   <div key={t.prioridade} className="text-xs text-rose-900">
