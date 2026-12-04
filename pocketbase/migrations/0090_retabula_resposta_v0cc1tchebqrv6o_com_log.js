@@ -33,9 +33,7 @@ migrate(
     console.log('0090: registro encontrado, convite = ' + resposta.getString('convite'))
 
     const brutasRaw = resposta.getString('respostas_json')
-    console.log(
-      '0090: respostas_json (primeiros 200 chars) = ' + brutasRaw.substring(0, 200),
-    )
+    console.log('0090: respostas_json (primeiros 200 chars) = ' + brutasRaw.substring(0, 200))
 
     let brutas
     try {
@@ -73,8 +71,12 @@ migrate(
         continue
       }
 
-      const mais = String(r.mais || '').trim().toUpperCase()
-      const menos = String(r.menos || '').trim().toUpperCase()
+      const mais = String(r.mais || '')
+        .trim()
+        .toUpperCase()
+      const menos = String(r.menos || '')
+        .trim()
+        .toUpperCase()
       if (
         ['A', 'B', 'C', 'D'].indexOf(mais) === -1 ||
         ['A', 'B', 'C', 'D'].indexOf(menos) === -1 ||
@@ -82,13 +84,7 @@ migrate(
       ) {
         blocosDescartados += 1
         console.log(
-          '0090: bloco ' +
-            ordem +
-            ' descartado (mais="' +
-            mais +
-            '", menos="' +
-            menos +
-            '")',
+          '0090: bloco ' + ordem + ' descartado (mais="' + mais + '", menos="' + menos + '")',
         )
         continue
       }
@@ -122,9 +118,7 @@ migrate(
       }
       blocosValidos += 1
     }
-    console.log(
-      '0090: blocos válidos = ' + blocosValidos + ', descartados = ' + blocosDescartados,
-    )
+    console.log('0090: blocos válidos = ' + blocosValidos + ', descartados = ' + blocosDescartados)
 
     const prioridades = Object.keys(contagem)
     console.log('0090: prioridades distintas = ' + prioridades.length)

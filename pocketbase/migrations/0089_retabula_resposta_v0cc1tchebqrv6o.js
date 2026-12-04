@@ -59,8 +59,12 @@ migrate(
       const item = itensPorOrdem[ordem]
       if (!item) continue
 
-      const mais = String(r.mais || '').trim().toUpperCase()
-      const menos = String(r.menos || '').trim().toUpperCase()
+      const mais = String(r.mais || '')
+        .trim()
+        .toUpperCase()
+      const menos = String(r.menos || '')
+        .trim()
+        .toUpperCase()
       if (['A', 'B', 'C', 'D'].indexOf(mais) === -1) continue
       if (['A', 'B', 'C', 'D'].indexOf(menos) === -1) continue
       if (mais === menos) continue
