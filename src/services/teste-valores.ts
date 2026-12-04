@@ -58,7 +58,16 @@ export const getTesteValoresResultado = async (
     const rec = await pb
       .collection('teste_valores_respostas')
       .getFirstListItem(`convite = "${conviteId}"`)
-    return (rec.resultado_json as TesteValoresResultado) || null
+    // Normaliza o formato: a migração 0093 gravou resultado_json SEM a chave
+    // "tensoes", e o formato antigo (pré-0092) não tinha "top5" — acessar
+    // qualquer uma delas direto derrubava a renderização da ficha.
+    const raw = (rec.resultado_json as Partial<TesteValoresResultado>) || null
+    if (!raw) return null
+    return {
+      ranking: Array.isArray(raw.ranking) ? raw.ranking : [],
+      top5: Array.isArray(raw.top5) ? raw.top5 : [],
+      tensoes: Array.isArray(raw.tensoes) ? raw.tensoes : [],
+    }
   } catch {
     return null
   }
