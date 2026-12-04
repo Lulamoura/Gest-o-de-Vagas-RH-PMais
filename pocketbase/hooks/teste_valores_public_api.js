@@ -9,7 +9,9 @@ routerAdd('GET', '/backend/v1/teste-valores/publico/{token}', (e) => {
 
   let convite
   try {
-    convite = $app.findFirstRecordByFilter('teste_valores_convites', 'token = {:token}', token)
+    convite = $app.findFirstRecordByFilter('teste_valores_convites', 'token = {:token}', {
+      token: token,
+    })
   } catch (_) {
     return e.notFoundError('Convite não encontrado')
   }
@@ -65,7 +67,9 @@ routerAdd('POST', '/backend/v1/teste-valores/publico/{token}', (e) => {
 
   let convite
   try {
-    convite = $app.findFirstRecordByFilter('teste_valores_convites', 'token = {:token}', token)
+    convite = $app.findFirstRecordByFilter('teste_valores_convites', 'token = {:token}', {
+      token: token,
+    })
   } catch (_) {
     return e.notFoundError('Convite não encontrado')
   }
