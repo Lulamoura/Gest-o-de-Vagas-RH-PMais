@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T19:22:04.263Z",
+  "generatedAt": "2026-12-04T19:34:02.897Z",
   "collections": [
     {
       "name": "users",
@@ -1044,7 +1044,8 @@
             "disqualification",
             "encaminhamento_exames",
             "aviso_integracao",
-            "aviso_integracao_candidato"
+            "aviso_integracao_candidato",
+            "teste_valores"
           ]
         }
       ],
@@ -1099,7 +1100,8 @@
             "disqualification",
             "encaminhamento_exames",
             "aviso_integracao_candidato",
-            "aviso_integracao"
+            "aviso_integracao",
+            "teste_valores"
           ]
         }
       ],
@@ -2434,6 +2436,317 @@
         "CREATE INDEX idx_remote_access_audit_actor ON remote_access_audit (actor)",
         "CREATE INDEX idx_remote_access_audit_target_user ON remote_access_audit (target_user)",
         "CREATE INDEX idx_remote_access_audit_created ON remote_access_audit (created DESC)"
+      ]
+    },
+    {
+      "name": "teste_valores_itens",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": null,
+        "update": "@request.auth.id != ''",
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "ordem",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "alt_a_texto",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "alt_b_texto",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "alt_c_texto",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "alt_d_texto",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "alt_a_prioridade",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "alt_b_prioridade",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "alt_c_prioridade",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "alt_d_prioridade",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "alt_a_classe",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["A", "B", "C", "D"]
+        },
+        {
+          "name": "alt_b_classe",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["A", "B", "C", "D"]
+        },
+        {
+          "name": "alt_c_classe",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["A", "B", "C", "D"]
+        },
+        {
+          "name": "alt_d_classe",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["A", "B", "C", "D"]
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_teste_valores_itens_ordem ON teste_valores_itens (ordem)"]
+    },
+    {
+      "name": "teste_valores_matriz",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": null,
+        "update": "@request.auth.id != ''",
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "prioridade",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "classe_a",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["A", "B", "C", "D"]
+        },
+        {
+          "name": "classe_b",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["A", "B", "C", "D"]
+        },
+        {
+          "name": "classe_c",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["A", "B", "C", "D"]
+        },
+        {
+          "name": "classe_d",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["A", "B", "C", "D"]
+        },
+        {
+          "name": "pergunta_tensao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_teste_valores_matriz_prioridade ON teste_valores_matriz (prioridade)"
+      ]
+    },
+    {
+      "name": "teste_valores_convites",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": null,
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "candidate_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "candidates"
+        },
+        {
+          "name": "token",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["enviado", "respondido"]
+        },
+        {
+          "name": "validade",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "enviado_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "respondido_em",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "enviado_por",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_teste_valores_convites_token ON teste_valores_convites (token)",
+        "CREATE INDEX idx_teste_valores_convites_candidate ON teste_valores_convites (candidate_id)"
+      ]
+    },
+    {
+      "name": "teste_valores_respostas",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": null,
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "convite",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "teste_valores_convites"
+        },
+        {
+          "name": "respostas_json",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "resultado_json",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_teste_valores_respostas_convite ON teste_valores_respostas (convite)"
       ]
     }
   ]

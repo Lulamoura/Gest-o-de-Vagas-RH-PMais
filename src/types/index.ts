@@ -204,6 +204,62 @@ export type EmailType =
   | 'encaminhamento_exames'
   | 'aviso_integracao'
   | 'aviso_integracao_candidato'
+  | 'teste_valores'
+
+export interface TesteValoresItemRecord extends RecordModel {
+  ordem: number
+  descricao: string
+  alt_a_texto?: string
+  alt_b_texto?: string
+  alt_c_texto?: string
+  alt_d_texto?: string
+  alt_a_prioridade?: string
+  alt_b_prioridade?: string
+  alt_c_prioridade?: string
+  alt_d_prioridade?: string
+  alt_a_classe?: 'A' | 'B' | 'C' | 'D'
+  alt_b_classe?: 'A' | 'B' | 'C' | 'D'
+  alt_c_classe?: 'A' | 'B' | 'C' | 'D'
+  alt_d_classe?: 'A' | 'B' | 'C' | 'D'
+}
+
+export interface TesteValoresMatrizRecord extends RecordModel {
+  prioridade: string
+  classe_a?: 'A' | 'B' | 'C' | 'D'
+  classe_b?: 'A' | 'B' | 'C' | 'D'
+  classe_c?: 'A' | 'B' | 'C' | 'D'
+  classe_d?: 'A' | 'B' | 'C' | 'D'
+  pergunta_tensao?: string
+}
+
+export interface TesteValoresConviteRecord extends RecordModel {
+  candidate_id: string
+  token: string
+  status: 'enviado' | 'respondido'
+  validade?: string
+  enviado_em?: string
+  respondido_em?: string
+  enviado_por?: string
+  expand?: {
+    enviado_por?: UserRecord
+  }
+}
+
+export interface TesteValoresRespostaRecord extends RecordModel {
+  convite: string
+  respostas_json?: { ordem: number; mais: string; menos: string }[]
+  resultado_json?: {
+    ranking: {
+      posicao: number
+      prioridade: string
+      saldo: number
+      classe: string
+      pergunta_tensao?: string
+    }[]
+    top5: { posicao: number; prioridade: string; saldo: number; classe: string }[]
+    tensoes: { prioridade: string; pergunta: string }[]
+  }
+}
 
 export interface EmailTemplateRecord extends RecordModel {
   type: EmailType

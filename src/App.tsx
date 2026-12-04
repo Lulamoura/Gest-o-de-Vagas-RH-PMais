@@ -23,6 +23,7 @@ import ResetPassword from './pages/ResetPassword'
 
 import EmailTemplates from './pages/EmailTemplates'
 import CandidatePublicForm from './pages/CandidatePublicForm'
+import TesteValoresPublico from './pages/TesteValoresPublico'
 import CandidateDetail from './pages/CandidateDetail'
 import GestaoIntegracao from './pages/GestaoIntegracao'
 import CandidateIntegrationView from './pages/CandidateIntegrationView'
@@ -44,6 +45,7 @@ const App = () => (
             <Route path="/login" element={<Login />} />
             <Route path="/redefinir-senha" element={<ResetPassword />} />
             <Route path="/candidato/:id/preencher" element={<CandidatePublicForm />} />
+            <Route path="/teste-valores/:token" element={<TesteValoresPublico />} />
             <Route element={<ProtectedRoute />}>
               <Route element={<Layout />}>
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
