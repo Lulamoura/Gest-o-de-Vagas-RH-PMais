@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-04T23:00:22.230Z",
+  "generatedAt": "2026-12-04T23:18:23.923Z",
   "collections": [
     {
       "name": "users",
@@ -2618,6 +2618,19 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "classe",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["A", "B", "C", "D"]
+        },
+        {
+          "name": "grupo",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

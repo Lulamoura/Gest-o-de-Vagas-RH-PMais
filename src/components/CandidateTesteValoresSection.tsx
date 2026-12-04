@@ -1,8 +1,12 @@
 import { useState, useEffect, useCallback } from 'react'
 import {
   getTesteValoresConvites,
+  getTesteValoresReferencial,
   getTesteValoresResultado,
   sendTesteValoresInvite,
+  TESTE_VALORES_CLASSE_STYLES,
+  type TesteValoresClasse,
+  type TesteValoresReferencial,
   type TesteValoresResultado,
 } from '@/services/teste-valores'
 import { TesteValoresConviteRecord, CandidateRecord } from '@/types'
@@ -33,6 +37,7 @@ export function CandidateTesteValoresSection({ candidate, canEdit }: Props) {
   const { isAdmin, isSuperAdmin } = useAuth()
   const [convites, setConvites] = useState<TesteValoresConviteRecord[]>([])
   const [resultado, setResultado] = useState<TesteValoresResultado | null>(null)
+  const [referencial, setReferencial] = useState<Record<string, TesteValoresReferencial>>({})
   const [loading, setLoading] = useState(true)
   const [sending, setSending] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -48,6 +53,7 @@ export function CandidateTesteValoresSection({ candidate, canEdit }: Props) {
       const respondido = list.find((c) => c.status === 'respondido')
       if (respondido) {
         setResultado(await getTesteValoresResultado(respondido.id))
+        setReferencial(await getTesteValoresReferencial())
       } else {
         setResultado(null)
       }
@@ -96,6 +102,11 @@ export function CandidateTesteValoresSection({ candidate, canEdit }: Props) {
   }
 
   if (!canSee || loading) return null
+
+  // Classe do valor a partir do referencial lido da matriz (A/B/C/D). É apenas
+  // rótulo visual: o rank continua 100% por saldo (MAIS − MENOS).
+  const classeDe = (prioridade: string): TesteValoresClasse | null =>
+    referencial[prioridade]?.classe ?? null
 
   return (
     <Card className="border-slate-200 shadow-2xs">
@@ -150,17 +161,53 @@ export function CandidateTesteValoresSection({ candidate, canEdit }: Props) {
                   className="rounded-lg border border-indigo-100 bg-indigo-50/60 p-3 text-center"
                 >
                   <div className="text-[11px] text-slate-500">{r.posicao}º lugar</div>
-                  <div
-                    className="font-bold text-slate-900 text-sm break-words"
-                    title={r.prioridade}
-                  >
-                    {r.prioridade}
+                  <div className="flex items-center justify-center gap-1.5">
+                    {classeDe(r.prioridade) && (
+                      <span
+                        className={`inline-flex shrink-0 items-center justify-center rounded-full border text-[11px] font-bold h-5 w-5 leading-none ${TESTE_VALORES_CLASSE_STYLES[classeDe(r.prioridade) as TesteValoresClasse].badge}`}
+                        title={
+                          classeDe(r.prioridade) === 'B'
+                            ? 'Compatível conforme função / Compatível com atenção'
+                            : TESTE_VALORES_CLASSE_STYLES[
+                                classeDe(r.prioridade) as TesteValoresClasse
+                              ].label
+                        }
+                      >
+                        {classeDe(r.prioridade)}
+                      </span>
+                    )}
+                    <div
+                      className="font-bold text-slate-900 text-sm break-words"
+                      title={r.prioridade}
+                    >
+                      {r.prioridade}
+                    </div>
                   </div>
                   <div className="text-xs text-slate-600">
                     Saldo {r.saldo >= 0 ? `+${r.saldo}` : r.saldo}
                   </div>
                 </div>
               ))}
+            </div>
+
+            {/* Legenda do referencial de classes e grupos prioritários (Parte 2).
+               Apenas informativa: o rank continua 100% por saldo (MAIS − MENOS). */}
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <div className="text-xs font-semibold text-slate-700 mb-2">
+                Grupos prioritários e classes (referencial)
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1.5">
+                {(['A', 'B', 'C', 'D'] as TesteValoresClasse[]).map((c) => (
+                  <div key={c} className="flex items-center gap-1.5 text-xs text-slate-600">
+                    <span
+                      className={`inline-flex shrink-0 items-center justify-center rounded-full border text-[11px] font-bold h-5 w-5 leading-none ${TESTE_VALORES_CLASSE_STYLES[c].badge}`}
+                    >
+                      {c}
+                    </span>
+                    <span>{TESTE_VALORES_CLASSE_STYLES[c].label}</span>
+                  </div>
+                ))}
+              </div>
             </div>
 
             <div>
