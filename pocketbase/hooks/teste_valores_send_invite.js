@@ -73,7 +73,7 @@ routerAdd(
       }
     } catch (_) {}
 
-    const baseUrl = $os.getenv('APP_BASE_URL') || 'https://app.goskip.app'
+    const baseUrl = $os.getenv('APP_BASE_URL') || 'https://vagaspmais.pmaisservicos.com.br'
     const link = baseUrl + '/teste-valores/' + token
     const validadeLabel = validade
       ? validade.split(' ')[0].split('-').reverse().join('/') + ' (horário do servidor)'
