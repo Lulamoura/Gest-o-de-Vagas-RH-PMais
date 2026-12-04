@@ -61,6 +61,13 @@ const VARIABLES_BY_TYPE: Record<EmailType, { key: string; label: string }[]> = {
     { key: 'tipo_integracao', label: '{{tipo_integracao}}' },
     { key: 'company_name', label: '{{company_name}}' },
   ],
+  teste_valores: [
+    { key: 'nome', label: '{{nome}}' },
+    { key: 'nome_candidato', label: '{{nome_candidato}}' },
+    { key: 'vaga', label: '{{vaga}}' },
+    { key: 'link_teste', label: '{{link_teste}}' },
+    { key: 'validade_label', label: '{{validade_label}}' },
+  ],
 }
 
 export function EmailTemplateEditorDialog({
