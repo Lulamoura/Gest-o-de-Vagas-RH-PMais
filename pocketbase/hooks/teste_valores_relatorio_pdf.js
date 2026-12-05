@@ -153,7 +153,10 @@ routerAdd(
     const A4_H = 841.89
     const margin = 48
 
-    // Operadores de conteúdo da página corrente (coordenadas topo→base).
+    // Operadores de conteúdo da página corrente. O cursor y desce de cima para
+    // baixo (começa no topo útil da página) e pdfY() devolve a coordenada PDF
+    // diretamente — antes ele fazia A4_H - y, o que invertia a ordem de
+    // desenho (título parava no rodapé e o conteúdo subia).
     const buildContentOps = () => {
       const ops = []
       let y = A4_H - margin
@@ -168,14 +171,14 @@ routerAdd(
       const newPageIfNeeded = (needed) => {
         if (y - needed < margin + 16) newPage()
       }
-      // y do PDF cresce de baixo para cima; convertemos aqui.
-      const pdfY = () => A4_H - y
+      const pdfY = () => y
 
       const setColor = (rgb) => {
         pageOps.push(fmtNum(rgb[0]) + ' ' + fmtNum(rgb[1]) + ' ' + fmtNum(rgb[2]) + ' rg')
       }
 
-      const drawText = (txt, x, size, bold, rgb) => {
+      // yBase = base do texto no PDF (padrão: cursor corrente y).
+      const drawText = (txt, x, size, bold, rgb, yBase) => {
         setColor(rgb)
         pageOps.push(
           'BT /F' +
@@ -185,7 +188,7 @@ routerAdd(
             ' Tf 1 0 0 1 ' +
             fmtNum(x) +
             ' ' +
-            fmtNum(pdfY()) +
+            fmtNum(yBase != null ? yBase : y) +
             ' Tm (' +
             escapePdfStr(toWinAnsi(txt)) +
             ') Tj ET',
@@ -194,7 +197,7 @@ routerAdd(
 
       const drawRect = (x, h, rgb) => {
         setColor(rgb)
-        pageOps.push(fmtNum(x) + ' ' + fmtNum(pdfY() - 3) + ' 22 ' + fmtNum(h) + ' re f')
+        pageOps.push(fmtNum(x) + ' ' + fmtNum(y - 3) + ' 22 ' + fmtNum(h) + ' re f')
       }
 
       return {
@@ -205,12 +208,6 @@ routerAdd(
         drawText,
         drawRect,
         getY: () => y,
-        setY: (v) => {
-          y = v
-        },
-        decY: (v) => {
-          y -= v
-        },
       }
     }
 
@@ -222,42 +219,43 @@ routerAdd(
 
     // Título
     ctx.drawText('Relatório de Entrevista', margin, 18, true, BRAND)
-    ctx.decY(14)
+    ctx.decY(28)
     ctx.drawText('Teste de Valores Pessoais — PMais', margin, 10, false, MUTED)
-    ctx.decY(26)
+    ctx.decY(32)
 
     // (a) Dados do candidato
-    ctx.drawText('Dados do candidato', margin, 12, true, INK)
-    ctx.decY(18)
+    ctx.drawText('Dados do candidato', margin, 13, true, INK)
+    ctx.decY(22)
     for (const [label, value] of info) {
-      ctx.newPageIfNeeded(14)
+      ctx.newPageIfNeeded(16)
       ctx.drawText(label + ':', margin, 10, true, MUTED)
       ctx.drawText(value, margin + 120, 10, false, INK)
-      ctx.decY(15)
+      ctx.decY(17)
     }
-    ctx.decY(8)
+    ctx.decY(12)
 
     // (b) Observação do RH
     if (observacao) {
-      ctx.newPageIfNeeded(24)
-      ctx.drawText('Observações do RH', margin, 12, true, INK)
-      ctx.decY(16)
+      ctx.newPageIfNeeded(34)
+      ctx.drawText('Observações do RH', margin, 13, true, INK)
+      ctx.decY(20)
       const obsLines = wrapText(observacao, 10, false, A4_W - margin * 2)
       for (const line of obsLines) {
         ctx.newPageIfNeeded(14)
         ctx.drawText(line, margin, 10, false, INK)
-        ctx.decY(14)
+        ctx.decY(15)
       }
-      ctx.decY(8)
+      ctx.decY(12)
     }
 
     // (c) Resultado do Teste de Valores
-    ctx.newPageIfNeeded(28)
-    ctx.drawText('Teste de Valores Pessoais — Mapa de Prioridades', margin, 12, true, INK)
-    ctx.decY(16)
+    ctx.newPageIfNeeded(36)
+    ctx.drawText('Teste de Valores Pessoais — Mapa de Prioridades', margin, 13, true, INK)
+    ctx.decY(24)
 
     if (!resposta) {
       ctx.drawText('Teste ainda não respondido por este candidato.', margin, 10, false, GRAY)
+      ctx.decY(18)
     } else {
       const resultadoJson = (() => {
         try {
@@ -270,7 +268,7 @@ routerAdd(
 
       if (top5.length === 0) {
         ctx.drawText('Resultado sem Top 5 gravado.', margin, 10, false, GRAY)
-        ctx.decY(16)
+        ctx.decY(18)
       }
 
       // Matriz: prioridade -> classe (A/B/C/D) para rotular o Top 5.
@@ -282,6 +280,7 @@ routerAdd(
         }
       } catch (_) {}
 
+      // Linhas do ranking: quadrado colorido + posição + valor + saldo.
       for (const item of top5) {
         const prioridade = item.prioridade || ''
         const saldo = item.saldo != null ? item.saldo : 0
@@ -293,25 +292,25 @@ routerAdd(
           ctx.drawRect(margin, 14, infoClasse.rgb)
           ctx.drawText(classe, margin + 8, 9, true, [1, 1, 1])
         }
-        const posX = infoClasse ? margin + 30 : margin
+        const posX = infoClasse ? margin + 32 : margin
         if (item.posicao != null) {
           ctx.drawText(item.posicao + 'º', posX, 10, true, INK)
         }
-        ctx.drawText(prioridade, posX + 30, 10, true, INK)
+        ctx.drawText(prioridade, posX + 32, 10, true, INK)
         ctx.drawText('Saldo: ' + String(saldo), A4_W - margin - 70, 10, false, MUTED)
-        ctx.decY(18)
+        ctx.decY(21)
       }
 
       // Legenda do referencial
-      ctx.decY(6)
-      ctx.newPageIfNeeded(60)
+      ctx.decY(10)
+      ctx.newPageIfNeeded(80)
       ctx.drawText('Referencial de classes', margin, 10, true, INK)
-      ctx.decY(14)
+      ctx.decY(20)
       for (const letra of ['A', 'B', 'C', 'D']) {
         const g = GRUPOS[letra]
         ctx.drawRect(margin, 10, g.rgb)
-        ctx.drawText(letra + ' = ' + g.grupo, margin + 20, 9, false, MUTED)
-        ctx.decY(13)
+        ctx.drawText(letra + ' = ' + g.grupo, margin + 30, 9, false, MUTED)
+        ctx.decY(17)
       }
     }
     ctx.newPage() // fecha a última página
