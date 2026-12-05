@@ -158,9 +158,8 @@ routerAdd(
     // diretamente — antes ele fazia A4_H - y, o que invertia a ordem de
     // desenho (título parava no rodapé e o conteúdo subia).
     const buildContentOps = () => {
-      const ops = []
       let y = A4_H - margin
-      let pageOps = ops
+      let pageOps = []
 
       const pages = []
       const newPage = () => {
@@ -171,7 +170,6 @@ routerAdd(
       const newPageIfNeeded = (needed) => {
         if (y - needed < margin + 16) newPage()
       }
-      const pdfY = () => y
 
       const setColor = (rgb) => {
         pageOps.push(fmtNum(rgb[0]) + ' ' + fmtNum(rgb[1]) + ' ' + fmtNum(rgb[2]) + ' rg')
@@ -200,6 +198,10 @@ routerAdd(
         pageOps.push(fmtNum(x) + ' ' + fmtNum(y - 3) + ' 22 ' + fmtNum(h) + ' re f')
       }
 
+      const decY = (n) => {
+        y -= n
+      }
+
       return {
         pages: () => pages,
         pageOps: () => pageOps,
@@ -207,6 +209,7 @@ routerAdd(
         newPageIfNeeded,
         drawText,
         drawRect,
+        decY,
         getY: () => y,
       }
     }
