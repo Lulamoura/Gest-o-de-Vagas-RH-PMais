@@ -1,35 +1,78 @@
 // Relatório de Entrevista (PDF) do Teste de Valores — 100% aditivo.
 // GET /backend/v1/teste-valores/relatorio/{candidateId}
-// Monta um PDF (PDFLib — lib nativa do JSVM) com:
-//   (a) dados do candidato, (b) observação do RH, (c) resultado do Teste de
-//   Valores: Top 5 com letra da classe A/B/C/D, cor do grupo e saldo, mais a
-//   legenda do referencial.
+// Monta um PDF com: (a) dados do candidato, (b) observação do RH, (c) resultado
+// do Teste de Valores: Top 5 com letra da classe A/B/C/D, cor do grupo e saldo,
+// mais a legenda do referencial.
+//
+// IMPORTANTE (causa raiz do bug "PDF não abre"): o JSVM (goja) NÃO suporta
+// async/await — um handler async retorna uma Promise que o roteador Go nunca
+// espera, então e.blob() no final nunca roda e a resposta sai 200 vazia
+// (log com status 0 e arquivo corrompido). Este handler é 100% SÍNCRONO e o
+// PDF é gerado à mão (estrutura PDF 1.4 mínima, fontes base Helvetica) —
+// sem PDFLib, cuja API (create/embedFont/save) é toda baseada em promises.
 // Toda a lógica fica DENTRO do callback (restrição do JSVM: nada no topo).
 
 routerAdd(
   'GET',
   '/backend/v1/teste-valores/relatorio/{candidateId}',
-  async (e) => {
+  (e) => {
     const candidateId = e.request.pathValue('candidateId')
 
     // ---- helpers locais (JSVM: precisam viver dentro do callback) ---------
+
     const fmtDataHora = (iso) => {
       if (!iso) return ''
       const d = new Date(iso)
       if (isNaN(d.getTime())) return ''
-      return d.toLocaleString('pt-BR', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: 'America/Sao_Paulo',
-      })
+      const pad = (n) => String(n).padStart(2, '0')
+      return (
+        pad(d.getUTCDate()) +
+        '/' +
+        pad(d.getUTCMonth() + 1) +
+        '/' +
+        d.getUTCFullYear() +
+        ' ' +
+        pad(d.getUTCHours()) +
+        ':' +
+        pad(d.getUTCMinutes())
+      )
     }
 
-    const wrapText = (font, txt, size, maxWidth) => {
+    // Converte texto para os bytes WinAnsi (cp1252) usados nas fontes base do
+    // PDF. Latin-1 (0xA0–0xFF) coincide com cp1252; os extras viram '?'.
+    const toWinAnsi = (txt) => {
+      let out = ''
+      for (const ch of String(txt || '')) {
+        const code = ch.charCodeAt(0)
+        if (code === 0x2013)
+          out += String.fromCharCode(0x96) // –
+        else if (code === 0x2014)
+          out += String.fromCharCode(0x97) // —
+        else if (code === 0x2018 || code === 0x2019)
+          out += String.fromCharCode(0x92) // '
+        else if (code === 0x201c || code === 0x201d)
+          out += String.fromCharCode(0x93) // "
+        else if (code >= 32 && code <= 126) out += ch
+        else if (code >= 0xa0 && code <= 0xff) out += ch
+        else out += '?'
+      }
+      return out
+    }
+
+    const escapePdfStr = (txt) =>
+      txt.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)')
+
+    const fmtNum = (n) => {
+      const r = Math.round(n * 1000) / 1000
+      return String(r)
+    }
+
+    // Largura aproximada de texto em Helvetica (suficiente para quebrar linha).
+    const textWidth = (txt, size, bold) => txt.length * size * (bold ? 0.56 : 0.52)
+
+    const wrapText = (txt, size, bold, maxWidth) => {
       const lines = []
-      for (const par of String(txt || '').split('\n')) {
+      for (const par of toWinAnsi(String(txt || '')).split('\n')) {
         if (!par) {
           lines.push('')
           continue
@@ -37,7 +80,7 @@ routerAdd(
         let current = ''
         for (const word of par.split(/\s+/)) {
           const candidate = current ? current + ' ' + word : word
-          if (font.widthOfTextAtSize(candidate, size) <= maxWidth) {
+          if (textWidth(candidate, size, bold) <= maxWidth) {
             current = candidate
           } else {
             if (current) lines.push(current)
@@ -105,99 +148,129 @@ routerAdd(
       }
     } catch (_) {}
 
-    // ---- PDF -------------------------------------------------------------
-    const pdf = PDFLib.PDFDocument.create()
-    const helv = await pdf.embedFont(PDFLib.StandardFonts.Helvetica)
-    const helvBold = await pdf.embedFont(PDFLib.StandardFonts.HelveticaBold)
-
-    const A4 = { w: 595.28, h: 841.89 }
+    // ---- Geração do PDF (síncrona, sem dependências) -----------------------
+    const A4_W = 595.28
+    const A4_H = 841.89
     const margin = 48
-    let y = A4.h - margin
-    let page = pdf.addPage([A4.w, A4.h])
-    const newPageIfNeeded = (needed) => {
-      if (y - needed < margin + 16) {
-        page = pdf.addPage([A4.w, A4.h])
-        y = A4.h - margin
+
+    // Operadores de conteúdo da página corrente (coordenadas topo→base).
+    const buildContentOps = () => {
+      const ops = []
+      let y = A4_H - margin
+      let pageOps = ops
+
+      const pages = []
+      const newPage = () => {
+        pages.push(pageOps)
+        pageOps = []
+        y = A4_H - margin
+      }
+      const newPageIfNeeded = (needed) => {
+        if (y - needed < margin + 16) newPage()
+      }
+      // y do PDF cresce de baixo para cima; convertemos aqui.
+      const pdfY = () => A4_H - y
+
+      const setColor = (rgb) => {
+        pageOps.push(fmtNum(rgb[0]) + ' ' + fmtNum(rgb[1]) + ' ' + fmtNum(rgb[2]) + ' rg')
+      }
+
+      const drawText = (txt, x, size, bold, rgb) => {
+        setColor(rgb)
+        pageOps.push(
+          'BT /F' +
+            (bold ? '2' : '1') +
+            ' ' +
+            fmtNum(size) +
+            ' Tf 1 0 0 1 ' +
+            fmtNum(x) +
+            ' ' +
+            fmtNum(pdfY()) +
+            ' Tm (' +
+            escapePdfStr(toWinAnsi(txt)) +
+            ') Tj ET',
+        )
+      }
+
+      const drawRect = (x, h, rgb) => {
+        setColor(rgb)
+        pageOps.push(fmtNum(x) + ' ' + fmtNum(pdfY() - 3) + ' 22 ' + fmtNum(h) + ' re f')
+      }
+
+      return {
+        pages: () => pages,
+        pageOps: () => pageOps,
+        newPage,
+        newPageIfNeeded,
+        drawText,
+        drawRect,
+        getY: () => y,
+        setY: (v) => {
+          y = v
+        },
+        decY: (v) => {
+          y -= v
+        },
       }
     }
-    const INK = PDFLib.rgb(0.1, 0.12, 0.16)
-    const MUTED = PDFLib.rgb(0.3, 0.33, 0.38)
+
+    const ctx = buildContentOps()
+    const INK = [0.1, 0.12, 0.16]
+    const MUTED = [0.3, 0.33, 0.38]
+    const GRAY = [0.55, 0.58, 0.62]
+    const BRAND = [0.26, 0.22, 0.8]
 
     // Título
-    page.drawText('Relatório de Entrevista', {
-      x: margin,
-      y: y,
-      size: 18,
-      font: helvBold,
-      color: PDFLib.rgb(0.26, 0.22, 0.8),
-    })
-    y -= 14
-    page.drawText('Teste de Valores Pessoais — PMais', {
-      x: margin,
-      y: y,
-      size: 10,
-      font: helv,
-      color: MUTED,
-    })
-    y -= 26
+    ctx.drawText('Relatório de Entrevista', margin, 18, true, BRAND)
+    ctx.decY(14)
+    ctx.drawText('Teste de Valores Pessoais — PMais', margin, 10, false, MUTED)
+    ctx.decY(26)
 
     // (a) Dados do candidato
-    page.drawText('Dados do candidato', { x: margin, y: y, size: 12, font: helvBold, color: INK })
-    y -= 18
+    ctx.drawText('Dados do candidato', margin, 12, true, INK)
+    ctx.decY(18)
     for (const [label, value] of info) {
-      newPageIfNeeded(14)
-      page.drawText(label + ':', { x: margin, y: y, size: 10, font: helvBold, color: MUTED })
-      page.drawText(value, { x: margin + 120, y: y, size: 10, font: helv, color: INK })
-      y -= 15
+      ctx.newPageIfNeeded(14)
+      ctx.drawText(label + ':', margin, 10, true, MUTED)
+      ctx.drawText(value, margin + 120, 10, false, INK)
+      ctx.decY(15)
     }
-    y -= 8
+    ctx.decY(8)
 
     // (b) Observação do RH
     if (observacao) {
-      newPageIfNeeded(24)
-      page.drawText('Observações do RH', { x: margin, y: y, size: 12, font: helvBold, color: INK })
-      y -= 16
-      const obsLines = wrapText(helv, observacao, 10, A4.w - margin * 2)
+      ctx.newPageIfNeeded(24)
+      ctx.drawText('Observações do RH', margin, 12, true, INK)
+      ctx.decY(16)
+      const obsLines = wrapText(observacao, 10, false, A4_W - margin * 2)
       for (const line of obsLines) {
-        newPageIfNeeded(14)
-        page.drawText(line, { x: margin, y: y, size: 10, font: helv, color: INK })
-        y -= 14
+        ctx.newPageIfNeeded(14)
+        ctx.drawText(line, margin, 10, false, INK)
+        ctx.decY(14)
       }
-      y -= 8
+      ctx.decY(8)
     }
 
     // (c) Resultado do Teste de Valores
-    newPageIfNeeded(28)
-    page.drawText('Teste de Valores Pessoais — Mapa de Prioridades', {
-      x: margin,
-      y: y,
-      size: 12,
-      font: helvBold,
-      color: INK,
-    })
-    y -= 16
+    ctx.newPageIfNeeded(28)
+    ctx.drawText('Teste de Valores Pessoais — Mapa de Prioridades', margin, 12, true, INK)
+    ctx.decY(16)
 
     if (!resposta) {
-      page.drawText('Teste ainda não respondido por este candidato.', {
-        x: margin,
-        y: y,
-        size: 10,
-        font: helv,
-        color: PDFLib.rgb(0.55, 0.58, 0.62),
-      })
+      ctx.drawText('Teste ainda não respondido por este candidato.', margin, 10, false, GRAY)
     } else {
-      const resultadoJson = JSON.parse(resposta.getString('resultado_json') || '{}')
+      const resultadoJson = (() => {
+        try {
+          return JSON.parse(resposta.getString('resultado_json') || '{}')
+        } catch (_) {
+          return {}
+        }
+      })()
       const top5 = Array.isArray(resultadoJson.top5) ? resultadoJson.top5 : []
 
       if (top5.length === 0) {
-        page.drawText('Resultado sem Top 5 gravado.', {
-          x: margin,
-          y: y,
-          size: 10,
-          font: helv,
-          color: PDFLib.rgb(0.55, 0.58, 0.62),
-        })
-        y -= 16
+        ctx.drawText('Resultado sem Top 5 gravado.', margin, 10, false, GRAY)
+        ctx.decY(16)
       }
 
       // Matriz: prioridade -> classe (A/B/C/D) para rotular o Top 5.
@@ -215,84 +288,124 @@ routerAdd(
         const classe = String(classePorPrioridade[prioridade] || '').toUpperCase()
         const infoClasse = GRUPOS[classe]
 
-        newPageIfNeeded(22)
+        ctx.newPageIfNeeded(22)
         if (infoClasse) {
-          page.drawRectangle({
-            x: margin,
-            y: y - 3,
-            width: 22,
-            height: 14,
-            color: PDFLib.rgb(infoClasse.rgb[0], infoClasse.rgb[1], infoClasse.rgb[2]),
-          })
-          page.drawText(classe, {
-            x: margin + 8,
-            y: y,
-            size: 9,
-            font: helvBold,
-            color: PDFLib.rgb(1, 1, 1),
-          })
+          ctx.drawRect(margin, 14, infoClasse.rgb)
+          ctx.drawText(classe, margin + 8, 9, true, [1, 1, 1])
         }
         const posX = infoClasse ? margin + 30 : margin
         if (item.posicao != null) {
-          page.drawText(item.posicao + 'º', {
-            x: posX,
-            y: y,
-            size: 10,
-            font: helvBold,
-            color: INK,
-          })
+          ctx.drawText(item.posicao + 'º', posX, 10, true, INK)
         }
-        page.drawText(prioridade, { x: posX + 30, y: y, size: 10, font: helvBold, color: INK })
-        page.drawText('Saldo: ' + String(saldo), {
-          x: A4.w - margin - 70,
-          y: y,
-          size: 10,
-          font: helv,
-          color: MUTED,
-        })
-        y -= 18
+        ctx.drawText(prioridade, posX + 30, 10, true, INK)
+        ctx.drawText('Saldo: ' + String(saldo), A4_W - margin - 70, 10, false, MUTED)
+        ctx.decY(18)
       }
 
       // Legenda do referencial
-      y -= 6
-      newPageIfNeeded(60)
-      page.drawText('Referencial de classes', {
-        x: margin,
-        y: y,
-        size: 10,
-        font: helvBold,
-        color: INK,
-      })
-      y -= 14
+      ctx.decY(6)
+      ctx.newPageIfNeeded(60)
+      ctx.drawText('Referencial de classes', margin, 10, true, INK)
+      ctx.decY(14)
       for (const letra of ['A', 'B', 'C', 'D']) {
         const g = GRUPOS[letra]
-        page.drawRectangle({
-          x: margin,
-          y: y - 2,
-          width: 12,
-          height: 10,
-          color: PDFLib.rgb(g.rgb[0], g.rgb[1], g.rgb[2]),
-        })
-        page.drawText(letra + ' = ' + g.grupo, {
-          x: margin + 20,
-          y: y,
-          size: 9,
-          font: helv,
-          color: MUTED,
-        })
-        y -= 13
+        ctx.drawRect(margin, 10, g.rgb)
+        ctx.drawText(letra + ' = ' + g.grupo, margin + 20, 9, false, MUTED)
+        ctx.decY(13)
       }
     }
+    ctx.newPage() // fecha a última página
 
-    // JSVM: a resposta DEVE ser escrita via helpers doPocketBase (e.blob etc.).
-    // Retornar `new Response(...)` é ignorado pelo roteador Go — o servidor
-    // devolve um 200 vazio e o arquivo baixado não abre no visualizador.
-    let bytes
+    // ---- Montagem do arquivo PDF (bytes 0–255 em array JS) -----------------
+    const bytes = []
+    const pushStr = (s) => {
+      for (let i = 0; i < s.length; i++) bytes.push(s.charCodeAt(i) & 0xff)
+    }
+    const pushObjHeader = (num) => {
+      pushStr(num + ' 0 obj\n')
+    }
+
+    pushStr('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n')
+
+    // Objetos 1 (Catalog), 2 (Pages), 3/4 (Fontes), páginas a partir do 5.
+    const pageOpsList = ctx.pages()
+    const totalPages = pageOpsList.length
+    const offsets = {}
+
+    const writeObj = (num, body) => {
+      offsets[num] = bytes.length
+      pushObjHeader(num)
+      pushStr(body)
+      pushStr('endobj\n')
+    }
+
+    // 1: Catalog
+    writeObj(1, '<< /Type /Catalog /Pages 2 0 R >>\n')
+
+    // 2: Pages (kids preenchidos depois; escrevemos com valor já conhecido)
+    let kids = ''
+    for (let i = 0; i < totalPages; i++) {
+      kids += 5 + 2 * i + ' 0 R' + (i < totalPages - 1 ? ' ' : '')
+    }
+    writeObj(2, '<< /Type /Pages /Kids [' + kids + '] /Count ' + totalPages + ' >>\n')
+
+    // 3/4: Fontes base (sem embedding — Helvetica/Helvetica-Bold)
+    writeObj(
+      3,
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\n',
+    )
+    writeObj(
+      4,
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\n',
+    )
+
+    // 5+: página + conteúdo
+    for (let i = 0; i < totalPages; i++) {
+      const pageNum = 5 + 2 * i
+      const contentNum = pageNum + 1
+      const stream = pageOpsList[i].join('\n') + '\n'
+      writeObj(
+        pageNum,
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' +
+          fmtNum(A4_W) +
+          ' ' +
+          fmtNum(A4_H) +
+          '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' +
+          contentNum +
+          ' 0 R >>\n',
+      )
+      offsets[contentNum] = bytes.length
+      pushObjHeader(contentNum)
+      pushStr('<< /Length ' + stream.length + ' >>\nstream\n' + stream + 'endstream\nendobj\n')
+    }
+
+    // xref + trailer
+    const xrefStart = bytes.length
+    const maxObj = 4 + 2 * totalPages
+    let xref = 'xref\n0 ' + (maxObj + 1) + '\n0000000000 65535 f \n'
+    for (let n = 1; n <= maxObj; n++) {
+      const off = String(offsets[n] || 0)
+      xref += ('0000000000' + off).slice(-10) + ' 00000 n \n'
+    }
+    pushStr(xref)
+    pushStr(
+      'trailer\n<< /Size ' +
+        (maxObj + 1) +
+        ' /Root 1 0 R >>\nstartxref\n' +
+        xrefStart +
+        '\n%%EOF\n',
+    )
+
+    // JSVM: a resposta DEVE ser escrita via helpers do PocketBase (e.blob etc.),
+    // e o handler NÃO pode ser async (goja não suporta promises).
+    // toBytes (binding nativo) converte o array JS em []byte Go de verdade —
+    // passar o array JS direto para e.blob pode serializar mal o binário.
+    let pdfBytes
     try {
-      bytes = await pdf.save()
-    } catch (err) {
-      console.log('teste_valores_relatorio_pdf: erro ao salvar PDF: ' + (err?.message || err))
-      return e.internalServerError('Falha ao gerar o PDF do relatório')
+      pdfBytes = toBytes(bytes, 0)
+    } catch (convErr) {
+      console.log('teste_valores_relatorio_pdf: erro ao converter bytes: ' + String(convErr))
+      return e.internalServerError('Falha ao codificar o PDF do relatório')
     }
 
     e.response
@@ -301,7 +414,7 @@ routerAdd(
         'Content-Disposition',
         'attachment; filename="relatorio-entrevista-' + candidateId + '.pdf"',
       )
-    return e.blob(200, 'application/pdf', Array.from(bytes))
+    return e.blob(200, 'application/pdf', pdfBytes)
   },
   $apis.requireAuth(),
 )
