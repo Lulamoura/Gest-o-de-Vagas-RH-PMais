@@ -179,7 +179,7 @@ export default function TesteValoresPublico() {
                   <li>
                     Em cada um dos {total} blocos, escolha um valor pessoal que é{' '}
                     <strong>MAIS</strong> essencial e um valor que é <strong>MENOS</strong>{' '}
-                    essencial para você no âmbito profissional.
+                    essencial para você no ambito profissional.
                   </li>
                   <li>
                     As duas escolhas <strong>não podem ser a mesma alternativa</strong> no mesmo

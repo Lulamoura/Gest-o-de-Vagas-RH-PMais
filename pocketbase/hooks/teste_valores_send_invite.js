@@ -103,7 +103,7 @@ routerAdd(
           'escolha a alternativa que <strong>MAIS</strong> se parece com você e a que <strong>MENOS</strong> se parece',
         )
         .join(
-          'escolha um valor pessoal que é <strong>MAIS</strong> essencial e um valor que é <strong>MENOS</strong> essencial para você no âmbito profissional',
+          'escolha um valor pessoal que é <strong>MAIS</strong> essencial e um valor que é <strong>MENOS</strong> essencial para você no ambito profissional',
         )
 
     // Monta o HTML do e-mail a partir do template em email_templates (type = teste_valores)
