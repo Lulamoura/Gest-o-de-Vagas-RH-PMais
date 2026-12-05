@@ -75,9 +75,23 @@ routerAdd(
 
     const baseUrl = $os.getenv('APP_BASE_URL') || 'https://vagaspmais.pmaisservicos.com.br'
     const link = baseUrl + '/teste-valores/' + token
-    const validadeLabel = validade
-      ? validade.split(' ')[0].split('-').reverse().join('/') + ' (horário do servidor)'
-      : 'sem prazo — use quando quiser'
+    // Validade: lida do registro do convite JÁ SALVO (expires_at = campo validade),
+    // formatada em pt-BR com DATA E HORA reais (não mais "hora do servidor").
+    const expiresAtRaw = convite.getString('validade')
+    let validadeLabel = 'sem prazo — use quando quiser'
+    if (expiresAtRaw) {
+      const expiresDate = new Date(expiresAtRaw)
+      if (!isNaN(expiresDate.getTime())) {
+        validadeLabel = expiresDate.toLocaleString('pt-BR', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+          timeZone: 'America/Sao_Paulo',
+        })
+      }
+    }
 
     // Monta o HTML do e-mail a partir do template em email_templates (type = teste_valores)
     let subject = 'Teste de Valores Pessoais — PMais'
@@ -176,6 +190,15 @@ routerAdd(
       $app.logger().error('teste_valores: erro ao gravar log', 'error', String(logErr))
     }
 
+    // Frase pedida pelo usuário, aplicada verbatim no corpo quando o template
+    // ainda a traz na forma antiga (defesa extra além da migração 0095).
+    finalHtml = finalHtml
+      .split(
+        'escolha a alternativa que <strong>MAIS</strong> se parece com você e a que <strong>MENOS</strong> se parece',
+      )
+      .join(
+        'escolha um valor pessoal que é <strong>MAIS</strong> essencial e um valor que é <strong>MENOS</strong> essencial para você no âmbito profissional',
+      )
     return e.json(200, { success: true, token: token, error: sendError || null })
   },
   $apis.requireAuth(),

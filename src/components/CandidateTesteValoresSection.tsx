@@ -26,7 +26,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { ClipboardList, Mail, CheckCircle2, Clock, AlertTriangle, Trophy } from 'lucide-react'
+import {
+  ClipboardList,
+  Mail,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+  Trophy,
+  FileText,
+} from 'lucide-react'
+import pb from '@/lib/pocketbase/client'
 
 interface Props {
   candidate: CandidateRecord
@@ -44,6 +53,36 @@ export function CandidateTesteValoresSection({ candidate, canEdit }: Props) {
   const [validadeDias, setValidadeDias] = useState('')
 
   const canSee = canEdit || isAdmin || isSuperAdmin
+  const [gerandoPdf, setGerandoPdf] = useState(false)
+
+  const handleRelatorio = async () => {
+    if (!candidate?.id) return
+    setGerandoPdf(true)
+    try {
+      const token = pb.authStore.token
+      const res = await fetch(
+        pb.buildURL('api/backend/v1/teste-valores/relatorio/' + candidate.id),
+        {
+          headers: token ? { Authorization: token } : undefined,
+        },
+      )
+      if (!res.ok) throw new Error('Falha ao gerar o relatório (' + res.status + ')')
+      const blob = await res.blob()
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = 'relatorio-entrevista-' + (candidate.nome || candidate.id) + '.pdf'
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+      toast.success('Relatório de entrevista gerado!')
+    } catch (err: any) {
+      toast.error(err?.message || 'Erro ao gerar o relatório')
+    } finally {
+      setGerandoPdf(false)
+    }
+  }
 
   const load = useCallback(async () => {
     if (!candidate?.id || !canSee) return
@@ -132,14 +171,27 @@ export function CandidateTesteValoresSection({ candidate, canEdit }: Props) {
         )}
 
         {canEdit && (
-          <Button
-            onClick={() => setDialogOpen(true)}
-            className="bg-indigo-600 hover:bg-indigo-500 text-white"
-            size="sm"
-          >
-            <Mail className="h-4 w-4 mr-2" />
-            Enviar Teste de Valores
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              onClick={() => setDialogOpen(true)}
+              className="bg-indigo-600 hover:bg-indigo-500 text-white"
+              size="sm"
+            >
+              <Mail className="h-4 w-4 mr-2" />
+              Enviar Teste de Valores
+            </Button>
+            <Button
+              variant="outline"
+              onClick={handleRelatorio}
+              disabled={gerandoPdf}
+              size="sm"
+              className="border-slate-300 text-slate-700 hover:bg-slate-50"
+              title="Gera um PDF com dados do candidato, observações do RH e o resultado do Teste de Valores"
+            >
+              <FileText className="h-4 w-4 mr-2" />
+              {gerandoPdf ? 'Gerando PDF...' : 'Relatório de Entrevista'}
+            </Button>
+          </div>
         )}
 
         {resultado && (

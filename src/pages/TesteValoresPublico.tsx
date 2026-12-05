@@ -177,8 +177,9 @@ export default function TesteValoresPublico() {
                 <p className="font-semibold text-slate-800">Instruções:</p>
                 <ul className="list-disc list-inside space-y-1 mt-1">
                   <li>
-                    Em cada um dos {total} blocos, escolha a alternativa que <strong>MAIS</strong>{' '}
-                    se parece com você e a que <strong>MENOS</strong> se parece.
+                    Em cada um dos {total} blocos, escolha um valor pessoal que é{' '}
+                    <strong>MAIS</strong> essencial e um valor que é <strong>MENOS</strong>{' '}
+                    essencial para você no âmbito profissional.
                   </li>
                   <li>
                     As duas escolhas <strong>não podem ser a mesma alternativa</strong> no mesmo
