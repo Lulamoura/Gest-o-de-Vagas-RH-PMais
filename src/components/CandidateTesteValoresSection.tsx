@@ -104,13 +104,26 @@ export function CandidateTesteValoresSection({ candidate, canEdit }: Props) {
     load()
   }, [load])
 
+  // O candidato pode ter convites antigos JÁ RESPONDIDOS e um reenvio posterior
+  // ainda "enviado": o status da ficha deve considerar a RESPOSTA existente —
+  // se houver qualquer convite respondido, exibe "Respondido em <data>" com a
+  // data real (respondido_em) da resposta mais recente, e não "Enviado
+  // (aguardando)" do último reenvio. Sem resposta, mantém o comportamento atual.
+  const conviteRespondido = convites.find((c) => c.status === 'respondido')
   const ultimoConvite = convites[0]
 
   const statusInfo = (() => {
+    if (conviteRespondido) {
+      const data = conviteRespondido.respondido_em
+        ? ` em ${formatDateBR(conviteRespondido.respondido_em)}`
+        : ''
+      return {
+        label: `Respondido${data}`,
+        cls: 'bg-emerald-50 text-emerald-700 border-emerald-300',
+      }
+    }
     if (!ultimoConvite)
       return { label: 'Não enviado', cls: 'bg-slate-100 text-slate-600 border-slate-300' }
-    if (ultimoConvite.status === 'respondido')
-      return { label: 'Respondido', cls: 'bg-emerald-50 text-emerald-700 border-emerald-300' }
     return { label: 'Enviado (aguardando)', cls: 'bg-amber-50 text-amber-700 border-amber-300' }
   })()
 
@@ -161,8 +174,11 @@ export function CandidateTesteValoresSection({ candidate, canEdit }: Props) {
             {ultimoConvite.enviado_em && (
               <div>Enviado em: {formatDateBR(ultimoConvite.enviado_em)}</div>
             )}
-            {ultimoConvite.respondido_em && (
-              <div>Respondido em: {formatDateBR(ultimoConvite.respondido_em)}</div>
+            {(conviteRespondido?.respondido_em || ultimoConvite.respondido_em) && (
+              <div>
+                Respondido em:{' '}
+                {formatDateBR(conviteRespondido?.respondido_em || ultimoConvite.respondido_em)}
+              </div>
             )}
           </div>
         )}
