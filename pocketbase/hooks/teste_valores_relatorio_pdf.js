@@ -284,13 +284,24 @@ routerAdd(
       }
     }
 
-    const bytes = await pdf.save()
-    e.response.headers.set('Content-Type', 'application/pdf')
-    e.response.headers.set(
-      'Content-Disposition',
-      'attachment; filename="relatorio-entrevista-' + candidateId + '.pdf"',
-    )
-    return new Response(bytes, { status: 200 })
+    // JSVM: a resposta DEVE ser escrita via helpers doPocketBase (e.blob etc.).
+    // Retornar `new Response(...)` é ignorado pelo roteador Go — o servidor
+    // devolve um 200 vazio e o arquivo baixado não abre no visualizador.
+    let bytes
+    try {
+      bytes = await pdf.save()
+    } catch (err) {
+      console.log('teste_valores_relatorio_pdf: erro ao salvar PDF: ' + (err?.message || err))
+      return e.internalServerError('Falha ao gerar o PDF do relatório')
+    }
+
+    e.response
+      .header()
+      .set(
+        'Content-Disposition',
+        'attachment; filename="relatorio-entrevista-' + candidateId + '.pdf"',
+      )
+    return e.blob(200, 'application/pdf', Array.from(bytes))
   },
   $apis.requireAuth(),
 )
