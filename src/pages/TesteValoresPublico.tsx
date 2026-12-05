@@ -249,7 +249,7 @@ export default function TesteValoresPublico() {
                           <button
                             type="button"
                             aria-pressed={isMais}
-                            aria-label={`MAIS se parece comigo — alternativa ${alt.letra} do bloco ${item.ordem}`}
+                            aria-label={`MAIS essencial para mim — alternativa ${alt.letra} do bloco ${item.ordem}`}
                             onClick={() => setEscolha(item.ordem, 'mais', alt.letra)}
                             className={`px-3 py-1.5 text-xs font-semibold rounded-md border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
                               isMais
@@ -262,7 +262,7 @@ export default function TesteValoresPublico() {
                           <button
                             type="button"
                             aria-pressed={isMenos}
-                            aria-label={`MENOS se parece comigo — alternativa ${alt.letra} do bloco ${item.ordem}`}
+                            aria-label={`MENOS essencial para mim — alternativa ${alt.letra} do bloco ${item.ordem}`}
                             onClick={() => setEscolha(item.ordem, 'menos', alt.letra)}
                             className={`px-3 py-1.5 text-xs font-semibold rounded-md border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 ${
                               isMenos

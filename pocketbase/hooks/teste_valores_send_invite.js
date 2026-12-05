@@ -93,6 +93,19 @@ routerAdd(
       }
     }
 
+    // Frase pedida pelo usuário, aplicada verbatim ANTES do envio: quando o
+    // template ainda traz a forma antiga ("escolha a alternativa que MAIS se
+    // parece..."), ela é substituída pela forma nova no corpo que vai para o
+    // candidato (defesa extra além da migração 0095).
+    const trocaFrase = (html) =>
+      html
+        .split(
+          'escolha a alternativa que <strong>MAIS</strong> se parece com você e a que <strong>MENOS</strong> se parece',
+        )
+        .join(
+          'escolha um valor pessoal que é <strong>MAIS</strong> essencial e um valor que é <strong>MENOS</strong> essencial para você no âmbito profissional',
+        )
+
     // Monta o HTML do e-mail a partir do template em email_templates (type = teste_valores)
     let subject = 'Teste de Valores Pessoais — PMais'
     let bodyHtml = ''
@@ -135,7 +148,7 @@ routerAdd(
         '<p>Atenciosamente,<br>Equipe RH PMais</p>'
     }
 
-    let finalHtml = bodyHtml
+    let finalHtml = trocaFrase(bodyHtml)
     if (sloganPmais) {
       finalHtml +=
         '<p style="text-align:center; color:#64748b; font-size:12px; margin-top:20px; padding-top:12px; border-top:1px solid #e2e8f0;">' +
@@ -190,15 +203,6 @@ routerAdd(
       $app.logger().error('teste_valores: erro ao gravar log', 'error', String(logErr))
     }
 
-    // Frase pedida pelo usuário, aplicada verbatim no corpo quando o template
-    // ainda a traz na forma antiga (defesa extra além da migração 0095).
-    finalHtml = finalHtml
-      .split(
-        'escolha a alternativa que <strong>MAIS</strong> se parece com você e a que <strong>MENOS</strong> se parece',
-      )
-      .join(
-        'escolha um valor pessoal que é <strong>MAIS</strong> essencial e um valor que é <strong>MENOS</strong> essencial para você no âmbito profissional',
-      )
     return e.json(200, { success: true, token: token, error: sendError || null })
   },
   $apis.requireAuth(),
