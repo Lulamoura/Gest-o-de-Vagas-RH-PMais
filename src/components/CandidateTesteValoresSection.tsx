@@ -60,12 +60,9 @@ export function CandidateTesteValoresSection({ candidate, canEdit }: Props) {
     setGerandoPdf(true)
     try {
       const token = pb.authStore.token
-      const res = await fetch(
-        pb.buildURL('api/backend/v1/teste-valores/relatorio/' + candidate.id),
-        {
-          headers: token ? { Authorization: token } : undefined,
-        },
-      )
+      const res = await fetch(pb.buildURL('backend/v1/teste-valores/relatorio/' + candidate.id), {
+        headers: token ? { Authorization: token } : undefined,
+      })
       if (!res.ok) throw new Error('Falha ao gerar o relatório (' + res.status + ')')
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
