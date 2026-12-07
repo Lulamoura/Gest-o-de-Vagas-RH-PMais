@@ -119,6 +119,10 @@ routerAdd(
       ['E-mail', cand.getString('email')],
       ['Telefone', cand.getString('telefone')],
       ['CPF', cand.getString('cpf')],
+      // Aditivo: Cidade e Bairro logo após o CPF. Sempre exibidos — quando o
+      // candidato não tem o campo preenchido, sai "—" (nunca quebra a geração).
+      ['Cidade', cand.getString('cidade') || '—'],
+      ['Bairro', cand.getString('bairro') || '—'],
       ['Vaga', nomeVaga],
       ['Status', cand.getString('status_candidato')],
       ['Data do relatório', fmtDataHora(new Date().toISOString())],
