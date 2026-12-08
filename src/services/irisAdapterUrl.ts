@@ -10,8 +10,10 @@ const IRIS_GV_PRODUCTION_ORIGINS = new Set([
 const IRIS_GV_PREVIEW_GATEWAY = 'https://agents.pmaisservicos.com.br/preview/iris-gv'
 const IRIS_GV_PRODUCTION_GATEWAY = 'https://agents.pmaisservicos.com.br/pessoas/iris/gv'
 
+export const isIrisGvPreviewOrigin = (origin: string): boolean => IRIS_GV_PREVIEW_ORIGINS.has(origin)
+
 export const resolveIrisGvBrowserAdapterBaseUrl = (origin: string): string => {
-  if (IRIS_GV_PREVIEW_ORIGINS.has(origin)) {
+  if (isIrisGvPreviewOrigin(origin)) {
     return IRIS_GV_PREVIEW_GATEWAY
   }
   if (IRIS_GV_PRODUCTION_ORIGINS.has(origin)) {
