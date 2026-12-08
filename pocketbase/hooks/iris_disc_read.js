@@ -4,6 +4,7 @@ const irisDiscRead = (e) => {
   const headers = e.response.header()
   headers.set('Cache-Control', 'private, no-store')
   headers.set('X-Content-Type-Options', 'nosniff')
+  headers.set('X-PMais-Disc-Reader', 'v1')
 
   const candidateId = e.request.pathValue('candidateId')
   const vacancyId = e.request.pathValue('vacancyId')
@@ -29,15 +30,10 @@ const irisDiscRead = (e) => {
   } catch (_) {
     throw new ForbiddenError()
   }
-  const now = Math.floor(Date.now() / 1000)
-  const pair = candidateId + ':' + vacancyId + ':'
-  const expiry = typeof scope === 'string' && scope.startsWith(pair) ? scope.slice(pair.length) : ''
   if (
     typeof secret !== 'string' ||
     !/^[a-f0-9]{64}$/.test(secret) ||
-    !/^[0-9]{10}$/.test(expiry) ||
-    Number(expiry) <= now ||
-    Number(expiry) > now + 600
+    scope !== candidateId + ':' + vacancyId
   ) {
     throw new ForbiddenError()
   }

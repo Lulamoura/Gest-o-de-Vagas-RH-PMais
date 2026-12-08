@@ -135,8 +135,7 @@ def exercise(root):
                 proc.wait(timeout=5)
 
     key = secrets.token_hex(32)
-    pair = f'{A}:{V}'
-    scope = f'{pair}:{int(time.time()) + 300}'
+    scope = f'{A}:{V}'
 
     def roundtrip(version=2, expected=PDF, headers=None):
         response, body = request(ROUTE, {**signed(key), **(headers or {})}, 200)
@@ -206,10 +205,8 @@ def exercise(root):
     print('PASS exact request, scope and HMAC denials before DB access; zero DB/storage writes')
 
     for invalid_key, invalid_scope in ((None, scope), ('A' + key[1:], scope), (key[:-1], scope),
-                                        (key, None), (key, scope + ' '), (key, pair),
-                                        (key, f'{pair}:{int(time.time()) - 1}'),
-                                        (key, f'{pair}:{int(time.time()) + 1200}'),
-                                        (key, f'{B}:{W}:{int(time.time()) + 300}')):
+                                        (key, None), (key, scope + ' '),
+                                        (key, scope + ':9999999999'), (key, f'{B}:{W}')):
         with no_writes(), serve(invalid_key, invalid_scope):
             denied(headers=signed(invalid_key or key))
     print('PASS absent/malformed secret and absent/non-exact scope deny')
