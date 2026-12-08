@@ -2,16 +2,6 @@
 const nativeDisc = (e) => {
   e.response.header().set('Cache-Control', 'private, no-store')
   e.response.header().set('X-Content-Type-Options', 'nosniff')
-  const enabled =
-    typeof $secrets !== 'undefined'
-      ? $secrets.get('PMAIS_GV_DISC_NATIVE_ENABLED')
-      : $os.getenv('PMAIS_GV_DISC_NATIVE_ENABLED')
-  if (enabled !== 'true') {
-    console.log(
-      'disc_upload: rota desabilitada — PMAIS_GV_DISC_NATIVE_ENABLED ausente/diferente de true',
-    )
-    throw new NotFoundError()
-  }
   if (!e.auth) throw new UnauthorizedError()
   if (e.auth.collection().name !== 'users') throw new ForbiddenError()
   // Only the official Preview gets a cross-site exception. Origin is a browser
