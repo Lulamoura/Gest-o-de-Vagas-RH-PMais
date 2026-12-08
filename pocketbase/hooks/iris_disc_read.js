@@ -84,7 +84,7 @@ const irisDiscRead = (e) => {
     !Number.isInteger(size) ||
     size < 1 ||
     size > 10 * 1024 * 1024 ||
-    !/^disc_[a-z0-9]{15}_[a-z0-9]{10}\.pdf$/.test(name)
+    !/^[a-z0-9_-]{1,180}\.pdf$/i.test(name)
   ) {
     throw new NotFoundError()
   }
