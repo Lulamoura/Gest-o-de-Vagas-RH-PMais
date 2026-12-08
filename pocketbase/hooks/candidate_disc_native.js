@@ -6,7 +6,12 @@ const nativeDisc = (e) => {
     typeof $secrets !== 'undefined'
       ? $secrets.get('PMAIS_GV_DISC_NATIVE_ENABLED')
       : $os.getenv('PMAIS_GV_DISC_NATIVE_ENABLED')
-  if (enabled !== 'true') throw new NotFoundError()
+  if (enabled !== 'true') {
+    console.log(
+      'disc_upload: rota desabilitada — PMAIS_GV_DISC_NATIVE_ENABLED ausente/diferente de true',
+    )
+    throw new NotFoundError()
+  }
   if (!e.auth) throw new UnauthorizedError()
   if (e.auth.collection().name !== 'users') throw new ForbiddenError()
   // Only the official Preview gets a cross-site exception. Origin is a browser
@@ -182,10 +187,24 @@ const nativeDisc = (e) => {
     row.set('pdf', file)
     try {
       app.validate(row)
-    } catch (_) {
+    } catch (validationError) {
+      console.log(
+        'disc_upload: validação do registro falhou: ' +
+          (validationError && validationError.message
+            ? validationError.message
+            : String(validationError)),
+      )
       throw new BadRequestError('PDF inválido ou acima do limite de 10 MB.')
     }
-    app.save(row)
+    try {
+      app.save(row)
+    } catch (saveError) {
+      console.log(
+        'disc_upload: erro ao salvar o registro: ' +
+          (saveError && saveError.message ? saveError.message : String(saveError)),
+      )
+      throw saveError
+    }
     result = project(row)
   })
   return e.json(201, result)
