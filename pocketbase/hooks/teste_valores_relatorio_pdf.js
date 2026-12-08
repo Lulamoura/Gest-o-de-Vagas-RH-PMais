@@ -225,7 +225,7 @@ routerAdd(
     const BRAND = [0.26, 0.22, 0.8]
 
     // Título
-    ctx.drawText('Relatório de Entrevista', margin, 18, true, BRAND)
+    ctx.drawText('Relatório do Teste de Valores', margin, 18, true, BRAND)
     ctx.decY(28)
     ctx.drawText('Teste de Valores Pessoais — PMais', margin, 10, false, MUTED)
     ctx.decY(32)
