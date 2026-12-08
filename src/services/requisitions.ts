@@ -42,6 +42,7 @@ export const irisBrowserAdapterRequest = async <T>(
   path: string,
   bodyOrOptions: unknown,
   origin: string = window.location.origin,
+  transport?: Pick<RequestInit, 'signal' | 'redirect' | 'cache'>,
 ): Promise<T> => {
   const baseUrl = resolveIrisGvBrowserAdapterBaseUrl(origin)
   const token = pb.authStore.token
@@ -52,7 +53,7 @@ export const irisBrowserAdapterRequest = async <T>(
     ? bodyOrOptions
     : { method: 'POST' as const, body: bodyOrOptions }
   const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
-  const request: RequestInit = { method: options.method, headers }
+  const request: RequestInit = { ...transport, method: options.method, headers }
   if (options.method === 'POST') {
     headers['Content-Type'] = 'application/json'
     request.body = JSON.stringify(options.body)
