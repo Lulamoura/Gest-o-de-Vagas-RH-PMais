@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T14:21:56.088Z",
+  "generatedAt": "2026-12-08T00:18:15.624Z",
   "collections": [
     {
       "name": "users",
@@ -2761,6 +2761,69 @@
       "indexes": [
         "CREATE UNIQUE INDEX idx_teste_valores_respostas_convite ON teste_valores_respostas (convite)"
       ]
+    },
+    {
+      "name": "candidate_disc_versions",
+      "type": "base",
+      "apiRules": {
+        "list": null,
+        "view": null,
+        "create": null,
+        "update": null,
+        "delete": null
+      },
+      "fields": [
+        {
+          "name": "candidate_id",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "vacancy_id",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "actor_id",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "version",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "size_bytes",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "pdf",
+          "type": "file",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "removed",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        }
+      ],
+      "indexes": []
     }
   ]
 }

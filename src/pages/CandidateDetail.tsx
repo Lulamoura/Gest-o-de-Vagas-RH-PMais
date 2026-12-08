@@ -18,6 +18,7 @@ import { useRealtime } from '@/hooks/use-realtime'
 import { CandidateLegalConsultation } from '@/components/CandidateLegalConsultation'
 import { ExamReferralModal } from '@/components/ExamReferralModal'
 import { CandidateTesteValoresSection } from '@/components/CandidateTesteValoresSection'
+import { CandidateDiscSection } from '@/components/CandidateDiscSection'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -394,6 +395,8 @@ export default function CandidateDetail() {
       />
 
       <CandidateTesteValoresSection candidate={candidate} canEdit={canEdit} />
+
+      <CandidateDiscSection candidate={candidate} canEdit={canEdit} />
 
       <ExamReferralModal
         open={examReferralOpen}

@@ -55,7 +55,7 @@ def main():
         migrations.mkdir()
         hooks.mkdir()
         migration_names = ('0001_create_collections.js', '0078_add_remote_access_control.js',
-                           '0097_create_candidate_disc_versions.js', '0098_add_candidate_disc_removed.js')
+                           '0097_create_candidate_disc_versions.js')
         for name in migration_names:
             shutil.copyfile(ROOT / 'pocketbase/migrations' / name, migrations / name)
         (migrations / '0002_fixture.js').write_text(FIXTURE)
