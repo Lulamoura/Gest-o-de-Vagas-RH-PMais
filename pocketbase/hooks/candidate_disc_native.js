@@ -4,14 +4,25 @@ const nativeDisc = (e) => {
   e.response.header().set('X-Content-Type-Options', 'nosniff')
   if (!e.auth) throw new UnauthorizedError()
   if (e.auth.collection().name !== 'users') throw new ForbiddenError()
-  // Only the official Preview gets a cross-site exception. Origin is a browser
-  // boundary, not identity: the bearer and canonical checks still apply below.
+  // Existing routes keep the Preview exception. Production's exact origin is
+  // admitted only on the active GET, never as a substitute for bearer auth.
   const fetchSite = e.request.header.get('Sec-Fetch-Site')
   const origin = e.request.header.get('Origin')
+  const active = e.request.url.path.endsWith('/disc/active')
+  if (
+    active &&
+    (e.request.method !== 'GET' || $os.getenv('PMAIS_GV_DISC_ORIGIN_ENABLED') !== 'true')
+  ) {
+    throw new NotFoundError()
+  }
   const previewOrigin = 'https://modulo-de-gestao-de-vagas-rh-4d7cd--preview.goskip.app'
   const previewBrowser = origin === previewOrigin && (!fetchSite || fetchSite === 'cross-site')
+  const productionBrowser =
+    active &&
+    origin === 'https://vagaspmais.pmaisservicos.com.br' &&
+    (!fetchSite || fetchSite === 'cross-site')
   const sameOriginOrNative = fetchSite === 'same-origin' || (!fetchSite && !origin)
-  if (!previewBrowser && !sameOriginOrNative) throw new ForbiddenError()
+  if (!previewBrowser && !productionBrowser && !sameOriginOrNative) throw new ForbiddenError()
 
   const candidateId = e.request.pathValue('candidateId')
   const vacancyId = e.request.pathValue('vacancyId')
@@ -75,6 +86,102 @@ const nativeDisc = (e) => {
       0,
       { ...params, ...extra },
     )
+
+  if (active) {
+    // Empty query observes the current original. The only other form pins a
+    // separate read to that observation. Neither form selects a storage key.
+    const rawQuery = e.request.url.rawQuery
+    const pin = /^version=([1-9][0-9]{0,9})&revision=([0-9a-f]{64})$/.exec(rawQuery)
+    const select = () => {
+      let binding
+      e.app.runInTransaction((app) => {
+        authorize(app)
+        const rows = activeRows(app, '', 2, {})
+        const row = rows[0]
+        if (!row) throw new NotFoundError()
+        const version = row.getFloat('version')
+        const size = row.getFloat('size_bytes')
+        const file = row.getString('pdf')
+        const field = row.collection().fields.getByName('pdf')
+        if (
+          !field ||
+          field.type() !== 'file' ||
+          !field.protected ||
+          field.maxSelect !== 1 ||
+          !Number.isInteger(version) ||
+          !validVersion(String(version)) ||
+          (rows[1] && rows[1].getFloat('version') === version) ||
+          !Number.isInteger(size) ||
+          size < 1 ||
+          size > 10 * 1024 * 1024 ||
+          !/^[a-z0-9_-]{1,180}\.pdf$/i.test(file)
+        )
+          throw new NotFoundError()
+        binding = {
+          version,
+          size,
+          key: row.baseFilesPath() + '/' + file,
+          created: row.getString('created'),
+        }
+      })
+      return binding
+    }
+    const binding = select()
+    if (rawQuery && (!pin || !validVersion(pin[1]))) throw new BadRequestError()
+    if (pin && Number(pin[1]) !== binding.version) throw new NotFoundError()
+
+    let bytes
+    try {
+      const fs = e.app.newFilesystem()
+      try {
+        if (fs.attributes(binding.key).size !== binding.size) throw new NotFoundError()
+        const reader = fs.getReader(binding.key)
+        try {
+          bytes = toBytes(reader, binding.size + 1)
+        } finally {
+          reader.close()
+        }
+      } finally {
+        fs.close()
+      }
+    } catch (_) {
+      throw new NotFoundError()
+    }
+    if (bytes.length !== binding.size) throw new NotFoundError()
+
+    // v2 commitment to raw bytes via a reversible byte-to-codepoint map.
+    // Native SHA-256 hashes UTF-8, without interpreter-level compression.
+    const commitments = []
+    for (let offset = 0; offset < bytes.length; offset += 8192) {
+      const carrier = String.fromCharCode.apply(
+        null,
+        Array.prototype.slice.call(bytes, offset, offset + 8192),
+      )
+      commitments.push($security.sha256(carrier))
+    }
+    const digest = $security.sha256(
+      'gv-disc-latin1-chunks-v1:' + bytes.length + ':' + commitments.join(''),
+    )
+    const observed = JSON.stringify(binding)
+    if (JSON.stringify(select()) !== observed) throw new NotFoundError()
+    const revision = $security.sha256(
+      JSON.stringify(['gv-disc-active-v1', candidateId, vacancyId, observed, digest]),
+    )
+    if (!pin)
+      return e.json(200, {
+        candidate_id: candidateId,
+        vacancy_id: vacancyId,
+        version: binding.version,
+        original_revision: revision,
+        size_bytes: binding.size,
+        content_commitment: digest,
+      })
+    if (pin[2] !== revision) throw new NotFoundError()
+    e.response.header().set('Content-Disposition', 'attachment; filename="disc.pdf"')
+    e.response.header().set('X-PMais-Disc-Revision', revision)
+    e.response.header().set('X-PMais-Disc-Version', String(binding.version))
+    return e.blob(200, 'application/pdf', bytes)
+  }
 
   if (read) {
     authorize(e.app)
@@ -202,5 +309,6 @@ const nativeDisc = (e) => {
 
 const discPath = '/backend/v1/candidates/{candidateId}/vacancies/{vacancyId}/disc'
 routerAdd('GET', discPath, nativeDisc)
+routerAdd('GET', discPath + '/active', nativeDisc)
 routerAdd('POST', discPath + '/upload', nativeDisc, $apis.bodyLimit(10 * 1024 * 1024 + 8192))
 routerAdd('POST', discPath + '/versions/{version}/remove', nativeDisc, $apis.bodyLimit(1024))
