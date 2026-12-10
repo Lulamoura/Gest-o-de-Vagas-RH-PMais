@@ -13,10 +13,10 @@ onRecordUpdateRequest((e) => {
   if ('nome' in body && systemDepartments.includes(currentName)) {
     const newName = body.nome || ''
     if (newName !== currentName) {
-      e.badRequestError(
+      throw e.badRequestError(
         'Apenas Super Admin pode renomear departamentos do sistema (DP, RH, Comercial, Operacional).',
+        null,
       )
-      return
     }
   }
 

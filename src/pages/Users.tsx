@@ -46,6 +46,8 @@ import { toast } from 'sonner'
 import { PlusCircle, Pencil, Trash2, X, KeyRound, UserCheck, UserX } from 'lucide-react'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { useRealtime } from '@/hooks/use-realtime'
+import { getUserLinks, buildUserLinksTooltip, type UserLinkItem } from '@/services/user_links'
+import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip'
 
 export default function Users() {
   const { canManageUsers, isSuperAdmin } = useAuth()
@@ -70,6 +72,11 @@ export default function Users() {
   const [userToDelete, setUserToDelete] = useState<UserRecord | null>(null)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [deleting, setDeleting] = useState(false)
+
+  // Vínculos por usuário: carregados ao abrir a ação de excluir; 'unset'
+  // = consulta ainda em andamento (botão desabilitado enquanto carrega).
+  const [linksByUser, setLinksByUser] = useState<Record<string, UserLinkItem[]>>({})
+  const [linksLoading, setLinksLoading] = useState<Record<string, boolean>>({})
 
   const [userToReset, setUserToReset] = useState<UserRecord | null>(null)
   const [resetDialogOpen, setResetDialogOpen] = useState(false)
@@ -215,6 +222,35 @@ export default function Users() {
   const promptDelete = (u: UserRecord) => {
     setUserToDelete(u)
     setDeleteDialogOpen(true)
+  }
+
+  // Consulta os vínculos do usuário (rota custom do backend) e memoriza o
+  // resultado para habilitar/desabilitar o botão de excluir.
+  const checkUserLinks = async (userId: string): Promise<UserLinkItem[]> => {
+    setLinksLoading((prev) => ({ ...prev, [userId]: true }))
+    try {
+      const res = await getUserLinks(userId)
+      setLinksByUser((prev) => ({ ...prev, [userId]: res.links }))
+      return res.links
+    } catch {
+      // Sem resposta do backend, não bloqueia a exclusão: o próprio backend
+      // recusa com mensagem clara se houver vínculos.
+      setLinksByUser((prev) => ({ ...prev, [userId]: [] }))
+      return []
+    } finally {
+      setLinksLoading((prev) => ({ ...prev, [userId]: false }))
+    }
+  }
+
+  const handleDeleteClick = async (u: UserRecord) => {
+    const known = linksByUser[u.id]
+    if (known === undefined) {
+      const links = await checkUserLinks(u.id)
+      if (links.length > 0) return
+    } else if (known.length > 0) {
+      return
+    }
+    promptDelete(u)
   }
 
   const promptResetPassword = (u: UserRecord) => {
@@ -411,15 +447,39 @@ export default function Users() {
                         >
                           <Pencil className="h-4 w-4" />
                         </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => promptDelete(u)}
-                          title="Excluir Usuário"
-                          className="h-8 w-8 text-slate-600 hover:text-rose-600"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        <TooltipProvider delayDuration={200}>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                aria-label={
+                                  (linksByUser[u.id]?.length ?? 0) > 0
+                                    ? 'Usuário com vínculos — exclusão indisponível'
+                                    : 'Excluir Usuário'
+                                }
+                                onClick={() => handleDeleteClick(u)}
+                                disabled={
+                                  linksLoading[u.id] === true ||
+                                  (linksByUser[u.id]?.length ?? 0) > 0
+                                }
+                                title={
+                                  (linksByUser[u.id]?.length ?? 0) > 0
+                                    ? 'Usuário com vínculos'
+                                    : 'Excluir Usuário'
+                                }
+                                className="h-8 w-8 text-slate-600 hover:text-rose-600 disabled:text-slate-300 disabled:hover:bg-transparent"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </TooltipTrigger>
+                            {(linksByUser[u.id]?.length ?? 0) > 0 && (
+                              <TooltipContent className="max-w-xs">
+                                {buildUserLinksTooltip(linksByUser[u.id])}
+                              </TooltipContent>
+                            )}
+                          </Tooltip>
+                        </TooltipProvider>
                       </div>
                     </TableCell>
                   </TableRow>

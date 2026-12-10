@@ -10,90 +10,121 @@
 // - sem vínculos, a exclusão segue o fluxo normal (e.next()).
 // A rota GET /backend/v1/users/{id}/links devolve a lista de vínculos para o
 // frontend habilitar/desabilitar o botão de excluir.
-
-var USER_LINK_COLLECTIONS = [
-  { collection: 'vacancies', field: 'responsavel_rh', label: 'Vagas (responsável RH)' },
-  { collection: 'requisitions', field: 'solicitante', label: 'Requisições (solicitante)' },
-  { collection: 'pipeline_history', field: 'usuario_id', label: 'Histórico de pipeline' },
-  { collection: 'candidate_history', field: 'usuario_id', label: 'Histórico de candidatos' },
-  { collection: 'requisition_history', field: 'usuario_id', label: 'Histórico de requisições' },
-  { collection: 'requisition_comments', field: 'usuario_id', label: 'Comentários em requisições' },
-  { collection: 'notifications', field: 'user', label: 'Notificações recebidas' },
-  {
-    collection: 'requisition_change_requests',
-    field: 'solicitante',
-    label: 'Solicitações de alteração',
-  },
-  {
-    collection: 'teste_valores_convites',
-    field: 'enviado_por',
-    label: 'Convites do Teste de Valores',
-  },
-  {
-    collection: 'candidato_consultas_juridicas',
-    field: 'consultado_por',
-    label: 'Consultas jurídicas',
-  },
-  { collection: 'candidate_email_log', field: 'sent_by', label: 'E-mails enviados' },
-  { collection: 'requisition_attachments', field: 'uploaded_by', label: 'Anexos de requisições' },
-  { collection: 'candidate_disc_versions', field: 'actor_id', label: 'Versões do Relatório DISC' },
-  { collection: 'remote_access_audit', field: 'actor', label: 'Auditoria de acesso' },
-  { collection: 'remote_access_audit', field: 'target_user', label: 'Auditoria de acesso (alvo)' },
-]
-
-var countLinksForUser = function (app, userId) {
-  var links = []
-  for (var i = 0; i < USER_LINK_COLLECTIONS.length; i++) {
-    var spec = USER_LINK_COLLECTIONS[i]
-    var total = 0
-    try {
-      var rows = app.findRecordsByFilter(spec.collection, spec.field + ' = {:userId}', 'id', 1, 0, {
-        userId: userId,
-      })
-      // findRecordsByFilter com perPage=1 não devolve o total; conta por páginas.
-      total = rows.length
-      var offset = 1
-      while (rows.length === 1 && offset < 100000) {
-        rows = app.findRecordsByFilter(
-          spec.collection,
-          spec.field + ' = {:userId}',
-          'id',
-          500,
-          offset,
-          { userId: userId },
-        )
-        total += rows.length
-        offset += rows.length
-        if (rows.length < 500) break
-      }
-    } catch (_) {
-      total = 0
-    }
-    if (total > 0) {
-      links.push({
-        collection: spec.collection,
-        field: spec.field,
-        label: spec.label,
-        total: total,
-      })
-    }
-  }
-  return links
-}
+//
+// IMPORTANTE (JSVM): os callbacks do PocketBase são executados em um pool de
+// VMs separado — NÃO podem referenciar declarações de nível superior
+// ("Hook scoping error: top-level declaration ... is referenced inside a
+// callback"). Por isso cada callback abaixo é TOTALMENTE autocontido: as
+// listas de coleções e a contagem de vínculos vivem DENTRO do corpo de cada
+// callback, mesmo com a duplicação entre eles.
 
 routerAdd(
   'GET',
   '/backend/v1/users/{id}/links',
   (e) => {
-    var actor = null
-    try {
-      actor = $app.findRecordById('users', e.auth.id)
-    } catch (_) {
-      throw e.forbiddenError('Acesso não autorizado.', null)
+    var LINK_SPECS = [
+      { collection: 'vacancies', field: 'responsavel_rh', label: 'Vagas (responsável RH)' },
+      { collection: 'requisitions', field: 'solicitante', label: 'Requisições (solicitante)' },
+      { collection: 'pipeline_history', field: 'usuario_id', label: 'Histórico de pipeline' },
+      { collection: 'candidate_history', field: 'usuario_id', label: 'Histórico de candidatos' },
+      {
+        collection: 'requisition_history',
+        field: 'usuario_id',
+        label: 'Histórico de requisições',
+      },
+      {
+        collection: 'requisition_comments',
+        field: 'usuario_id',
+        label: 'Comentários em requisições',
+      },
+      { collection: 'notifications', field: 'user', label: 'Notificações recebidas' },
+      {
+        collection: 'requisition_change_requests',
+        field: 'solicitante',
+        label: 'Solicitações de alteração',
+      },
+      {
+        collection: 'teste_valores_convites',
+        field: 'enviado_por',
+        label: 'Convites do Teste de Valores',
+      },
+      {
+        collection: 'candidato_consultas_juridicas',
+        field: 'consultado_por',
+        label: 'Consultas jurídicas',
+      },
+      { collection: 'candidate_email_log', field: 'sent_by', label: 'E-mails enviados' },
+      {
+        collection: 'requisition_attachments',
+        field: 'uploaded_by',
+        label: 'Anexos de requisições',
+      },
+      {
+        collection: 'candidate_disc_versions',
+        field: 'actor_id',
+        label: 'Versões do Relatório DISC',
+      },
+      { collection: 'remote_access_audit', field: 'actor', label: 'Auditoria de acesso' },
+      {
+        collection: 'remote_access_audit',
+        field: 'target_user',
+        label: 'Auditoria de acesso (alvo)',
+      },
+    ]
+
+    function countLinksForUser(app, userId) {
+      var links = []
+      for (var i = 0; i < LINK_SPECS.length; i++) {
+        var spec = LINK_SPECS[i]
+        var total = 0
+        try {
+          var filter = spec.field + ' = "' + userId + '"'
+          var offset = 0
+          while (offset < 100000) {
+            var rows = app.findRecordsByFilter(spec.collection, filter, 'id', 500, offset)
+            total += rows.length
+            if (rows.length < 500) break
+            offset += rows.length
+          }
+        } catch (_) {
+          total = 0
+        }
+        if (total > 0) {
+          links.push({
+            collection: spec.collection,
+            field: spec.field,
+            label: spec.label,
+            total: total,
+          })
+        }
+      }
+      return links
     }
-    var actorProfile = actor.getString('profile')
-    if (!actor.getBool('ativo') || (actorProfile !== 'admin' && actorProfile !== 'superadmin')) {
-      throw e.forbiddenError('Acesso não autorizado.', null)
+
+    // Autorização: somente admin/superadmin ATIVO do app (superusuário do
+    // painel tem e.auth nulo/vazio para a coleção users e passa direto).
+    if (e.auth) {
+      var isSuperuser = false
+      try {
+        isSuperuser = e.auth.collection().name === '_superusers'
+      } catch (_) {
+        isSuperuser = false
+      }
+      if (!isSuperuser) {
+        var actor = null
+        try {
+          actor = $app.findRecordById('users', e.auth.id)
+        } catch (_) {
+          throw e.forbiddenError('Acesso não autorizado.', null)
+        }
+        var actorProfile = actor.getString('profile')
+        if (
+          !actor.getBool('ativo') ||
+          (actorProfile !== 'admin' && actorProfile !== 'superadmin')
+        ) {
+          throw e.forbiddenError('Acesso não autorizado.', null)
+        }
+      }
     }
 
     var targetId = e.request.pathValue('id')
@@ -115,21 +146,113 @@ routerAdd(
 )
 
 onRecordDeleteRequest((e) => {
-  var actor = null
-  try {
-    actor = $app.findRecordById('users', e.auth.id)
-  } catch (_) {
-    throw e.forbiddenError('Acesso não autorizado.', null)
+  var LINK_SPECS = [
+    { collection: 'vacancies', field: 'responsavel_rh', label: 'Vagas (responsável RH)' },
+    { collection: 'requisitions', field: 'solicitante', label: 'Requisições (solicitante)' },
+    { collection: 'pipeline_history', field: 'usuario_id', label: 'Histórico de pipeline' },
+    { collection: 'candidate_history', field: 'usuario_id', label: 'Histórico de candidatos' },
+    {
+      collection: 'requisition_history',
+      field: 'usuario_id',
+      label: 'Histórico de requisições',
+    },
+    {
+      collection: 'requisition_comments',
+      field: 'usuario_id',
+      label: 'Comentários em requisições',
+    },
+    { collection: 'notifications', field: 'user', label: 'Notificações recebidas' },
+    {
+      collection: 'requisition_change_requests',
+      field: 'solicitante',
+      label: 'Solicitações de alteração',
+    },
+    {
+      collection: 'teste_valores_convites',
+      field: 'enviado_por',
+      label: 'Convites do Teste de Valores',
+    },
+    {
+      collection: 'candidato_consultas_juridicas',
+      field: 'consultado_por',
+      label: 'Consultas jurídicas',
+    },
+    { collection: 'candidate_email_log', field: 'sent_by', label: 'E-mails enviados' },
+    {
+      collection: 'requisition_attachments',
+      field: 'uploaded_by',
+      label: 'Anexos de requisições',
+    },
+    {
+      collection: 'candidate_disc_versions',
+      field: 'actor_id',
+      label: 'Versões do Relatório DISC',
+    },
+    { collection: 'remote_access_audit', field: 'actor', label: 'Auditoria de acesso' },
+    {
+      collection: 'remote_access_audit',
+      field: 'target_user',
+      label: 'Auditoria de acesso (alvo)',
+    },
+  ]
+
+  function countLinksForUser(app, userId) {
+    var links = []
+    for (var i = 0; i < LINK_SPECS.length; i++) {
+      var spec = LINK_SPECS[i]
+      var total = 0
+      try {
+        var filter = spec.field + ' = "' + userId + '"'
+        var offset = 0
+        while (offset < 100000) {
+          var rows = app.findRecordsByFilter(spec.collection, filter, 'id', 500, offset)
+          total += rows.length
+          if (rows.length < 500) break
+          offset += rows.length
+        }
+      } catch (_) {
+        total = 0
+      }
+      if (total > 0) {
+        links.push({
+          collection: spec.collection,
+          field: spec.field,
+          label: spec.label,
+          total: total,
+        })
+      }
+    }
+    return links
   }
-  var actorProfile = actor.getString('profile')
-  if (!actor.getBool('ativo') || (actorProfile !== 'admin' && actorProfile !== 'superadmin')) {
-    throw e.forbiddenError('Acesso não autorizado.', null)
+
+  // Superusuário do painel gerencia livremente; usuários do app precisam ser
+  // admin/superadmin ATIVOS.
+  if (e.auth) {
+    var isSuperuser = false
+    try {
+      isSuperuser = e.auth.collection().name === '_superusers'
+    } catch (_) {
+      isSuperuser = false
+    }
+    if (!isSuperuser) {
+      var actor = null
+      try {
+        actor = $app.findRecordById('users', e.auth.id)
+      } catch (_) {
+        throw e.forbiddenError('Acesso não autorizado.', null)
+      }
+      var actorProfile = actor.getString('profile')
+      if (!actor.getBool('ativo') || (actorProfile !== 'admin' && actorProfile !== 'superadmin')) {
+        throw e.forbiddenError('Acesso não autorizado.', null)
+      }
+    }
   }
 
   var target = e.record
 
   // Nunca permitir excluir o último admin/superadmin ativo.
-  if (target.getString('profile') === 'admin' || target.getString('profile') === 'superadmin') {
+  var targetProfile = target.getString('profile')
+  if (targetProfile === 'admin' || targetProfile === 'superadmin') {
     if (target.getBool('ativo')) {
       var activeAdmins = []
       try {
