@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { generateInterviewPdf, getInterviewReadiness } from '@/services/candidateInterview'
-import { isIrisGvPreviewOrigin } from '@/services/irisAdapterUrl'
+import {
+  generateInterviewPdf,
+  getInterviewReadiness,
+  isIrisGvInterviewOrigin,
+} from '@/services/candidateInterview'
 
 type Props = { candidateId: string; vacancyId: string }
 type Readiness = Awaited<ReturnType<typeof getInterviewReadiness>>
@@ -11,7 +14,7 @@ const READINESS_TIMEOUT_MS = 90_000
 const GENERATION_TIMEOUT_MS = 180_000
 
 export function CandidateInterviewSection(props: Props) {
-  if (!isIrisGvPreviewOrigin(window.location.origin)) return null
+  if (!isIrisGvInterviewOrigin(window.location.origin)) return null
   const { candidateId, vacancyId } = props
   return <InterviewCard key={JSON.stringify([vacancyId, candidateId])} {...props} />
 }
@@ -117,7 +120,7 @@ function InterviewCard({ candidateId, vacancyId }: Props) {
         <p>
           {typeof state === 'object' && state.ready
             ? null
-            : 'Geração do PDF com Íris não habilitada neste Preview. '}
+            : 'Geração do PDF com Íris não habilitada neste ambiente. '}
           O relatório de entrevista do GV continua separado.
         </p>
         {generationFailed && (

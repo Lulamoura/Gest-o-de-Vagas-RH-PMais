@@ -5,6 +5,9 @@ import {
 } from '@/services/irisAdapterUrl'
 import { irisBrowserAdapterRequest } from '@/services/requisitions'
 
+export const isIrisGvInterviewOrigin = (origin: string) =>
+  isIrisGvPreviewOrigin(origin) || origin === 'https://vagaspmais.pmaisservicos.com.br'
+
 const SOURCE_LABELS = {
   requisition_vacancy: 'Vaga e requisição',
   values: 'Teste de Valores',
@@ -33,7 +36,7 @@ export async function getInterviewReadiness(
   signal: AbortSignal,
 ) {
   const origin = window.location.origin
-  if (!isIrisGvPreviewOrigin(origin) || !vacancyId || !candidateId) {
+  if (!isIrisGvInterviewOrigin(origin) || !vacancyId || !candidateId) {
     throw new Error('Consulta de entrevista indisponível.')
   }
   const path = `${interviewPath(vacancyId, candidateId)}/readiness`
@@ -74,7 +77,7 @@ export async function generateInterviewPdf(
   const origin = window.location.origin
   const token = pb.authStore.token
   const unavailable = 'Não foi possível gerar o roteiro agora.'
-  if (!isIrisGvPreviewOrigin(origin) || !token || !vacancyId || !candidateId)
+  if (!isIrisGvInterviewOrigin(origin) || !token || !vacancyId || !candidateId)
     throw new Error(unavailable)
   // The shared JSON helper cannot consume a binary attachment.
   const response = await fetch(
