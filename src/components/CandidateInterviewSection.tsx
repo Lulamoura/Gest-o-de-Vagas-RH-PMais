@@ -7,7 +7,8 @@ type Props = { candidateId: string; vacancyId: string }
 type Readiness = Awaited<ReturnType<typeof getInterviewReadiness>>
 type State = 'loading' | 'unavailable' | Readiness
 const READINESS_TIMEOUT_MS = 90_000
-const GENERATION_TIMEOUT_MS = 180_000
+// Allow the writer and the server's source rechecks before final PDF delivery.
+const GENERATION_TIMEOUT_MS = 360_000
 
 export function CandidateInterviewSection(props: Props) {
   if (!isIrisGvInterviewOrigin(window.location.origin)) return null
@@ -90,7 +91,9 @@ function InterviewCard({ candidateId, vacancyId }: Props) {
         ? 'Não foi possível verificar as fontes agora.'
         : state.sourcesReady
           ? 'Fontes verificadas.'
-          : 'Fontes pendentes para a preparação.'
+          : state.sources.length === 0
+            ? 'Não foi possível confirmar as fontes nesta consulta.'
+            : 'Fontes pendentes para a preparação.'
 
   return (
     <Card className="border-slate-200 shadow-2xs">
