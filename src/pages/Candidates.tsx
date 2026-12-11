@@ -136,6 +136,7 @@ export default function Candidates() {
     informacoes_integracao: string
     tipo_vaga: string
     tipo_contrato: string
+    ordem_execucao: string
   }>({
     vacancy_id: '',
     nome: '',
@@ -163,6 +164,7 @@ export default function Candidates() {
     informacoes_integracao: '',
     tipo_vaga: '',
     tipo_contrato: '',
+    ordem_execucao: '',
   })
 
   const [emailLogs, setEmailLogs] = useState<CandidateEmailLogRecord[]>([])
@@ -238,6 +240,7 @@ export default function Candidates() {
       informacoes_integracao: '',
       tipo_vaga: '',
       tipo_contrato: '',
+      ordem_execucao: '',
     })
     setEditOpen(true)
   }
@@ -277,6 +280,7 @@ export default function Candidates() {
       informacoes_integracao: c.informacoes_integracao || '',
       tipo_vaga: c.tipo_vaga || '',
       tipo_contrato: c.tipo_contrato || '',
+      ordem_execucao: c.ordem_execucao || '',
     })
     setEditOpen(true)
 
@@ -615,6 +619,7 @@ export default function Candidates() {
                     {c.email && <p className="truncate">E-mail: {c.email}</p>}
                     {c.telefone && <p>Tel: {c.telefone}</p>}
                     {c.cpf && <p>CPF: {c.cpf}</p>}
+                    <p>O.E — Ordem de execução: {c.ordem_execucao?.trim() || '—'}</p>
                   </div>
 
                   <div className="flex items-center justify-between pt-2 border-t border-slate-100">
@@ -821,6 +826,15 @@ export default function Candidates() {
                   value={formData.bairro}
                   onChange={(e) => setFormData({ ...formData, bairro: e.target.value })}
                   placeholder="Bairro"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label className="text-xs font-bold text-slate-700">O.E — Ordem de execução</Label>
+                <Input
+                  value={formData.ordem_execucao}
+                  onChange={(e) => setFormData({ ...formData, ordem_execucao: e.target.value })}
+                  placeholder="Ordem de execução (O.E)"
                 />
               </div>
             </div>

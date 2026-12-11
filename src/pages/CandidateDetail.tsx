@@ -221,6 +221,10 @@ export default function CandidateDetail() {
               <span className="text-slate-700">{candidate.expand?.tipo_contrato?.nome || '—'}</span>
             </div>
             <div className="flex items-center gap-2">
+              <span className="text-slate-400 font-semibold">O.E — Ordem de execução:</span>
+              <span className="text-slate-700">{candidate.ordem_execucao?.trim() || '—'}</span>
+            </div>
+            <div className="flex items-center gap-2">
               <span className="text-slate-400 font-semibold">Custo exames:</span>
               <span className="text-slate-700 font-bold">
                 {formatCurrency(candidate.custo_exames || 0)}
